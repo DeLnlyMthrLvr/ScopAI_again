@@ -168,25 +168,40 @@ def _loss(params, batch: Batch, entropy_weight, cfg: Config):
     return -gain + 0.5 * value_loss - entropy_weight * entropy.mean(), info
 
 
-def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=50):
-    """Train from scratch. start(key) returns the state an episode begins from.
+class TrainState(NamedTuple):
+    """Everything needed to continue a run."""
 
-    callback(update, params, info) runs every `every` updates and after the last
-    one. info holds the training measures of that update.
+    params: dict
+    opt_state: tuple
+    key: jax.Array
+    update: int
+
+
+def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=50, progress=None, resume=None):
+    """Self-play training. start(key) returns the state an episode begins from.
+
+    callback(state, info) runs every `every` updates and after the last one;
+    info holds the training measures of that update. progress(update) gives the
+    finished fraction of the run, which lowers the learning rate and entropy.
+    It defaults to update / updates; pass a clock to train for a fixed time.
+    Pass a TrainState as resume to continue an earlier run.
     """
-    key, k = jax.random.split(key)
-    params = init_params(k, cfg.width)
-    total = updates * cfg.epochs * cfg.minibatches
-    opt = optax.chain(optax.clip_by_global_norm(0.5), optax.adam(optax.linear_schedule(cfg.lr, cfg.lr * 0.02, total)))
-    opt_state = opt.init(params)
+    progress = progress or (lambda update: update / updates)
+    opt = optax.chain(optax.clip_by_global_norm(0.5), optax.scale_by_adam())
+    if resume is None:
+        key, k = jax.random.split(key)
+        params = init_params(k, cfg.width)
+        resume = TrainState(params, opt.init(params), key, 0)
+    state = resume
 
     @jax.jit
-    def update(params, opt_state, key, progress):
+    def update(params, opt_state, key, done):
         k_roll, k_perm = jax.random.split(key)
         keys = jax.random.split(k_roll, cfg.envs)
         batch = jax.vmap(lambda k: _rollout(params, k, start, cfg))(keys)
         batch = jax.tree.map(lambda x: x.reshape((-1,) + x.shape[2:]), batch)
-        weight = cfg.entropy + (cfg.entropy_end - cfg.entropy) * progress
+        weight = cfg.entropy + (cfg.entropy_end - cfg.entropy) * done
+        lr = cfg.lr * (1 - 0.98 * done)
         n = cfg.envs * cfg.steps
 
         def minibatch(carry, idx):
@@ -195,18 +210,22 @@ def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=
             grads, info = jax.grad(_loss, has_aux=True)(params, part, weight, cfg)
             info["grad_norm"] = optax.global_norm(grads)
             change, opt_state = opt.update(grads, opt_state)
-            return (optax.apply_updates(params, change), opt_state), info
+            params = jax.tree.map(lambda p, c: p - lr * c, params, change)
+            return (params, opt_state), info
 
         order = jax.vmap(lambda k: jax.random.permutation(k, n))(jax.random.split(k_perm, cfg.epochs))
         carry, info = jax.lax.scan(minibatch, (params, opt_state), order.reshape(cfg.epochs * cfg.minibatches, -1))
         return *carry, jax.tree.map(jnp.mean, info)
 
-    for i in range(updates):
-        key, k = jax.random.split(key)
-        params, opt_state, info = update(params, opt_state, k, i / updates)
-        if callback and ((i + 1) % every == 0 or i + 1 == updates):
-            callback(i + 1, params, info)
-    return params
+    done = progress(state.update)
+    while state.update < updates and done < 1:
+        key, k = jax.random.split(state.key)
+        params, opt_state, info = update(state.params, state.opt_state, k, done)
+        state = TrainState(params, opt_state, key, state.update + 1)
+        done = progress(state.update)
+        if callback and (state.update % every == 0 or state.update == updates or done >= 1):
+            callback(state, info)
+    return state.params
 
 
 def make_player(params):

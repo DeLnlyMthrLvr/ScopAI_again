@@ -37,6 +37,7 @@ pytest
 | `src/scopai/ppo.py` | Network and PPO self-play |
 | `scripts/replay.py` | Writes a page to step through games move by move |
 | `scripts/train.py` | Trains on the full game, saves checkpoints |
+| `scripts/pod.sh` | Complete training job for a rented pod |
 | `tests/reference.py` | Second, independent engine used to check the first |
 
 Players receive only an `Observation`: their own hand and public information. They never see the full state.
@@ -92,3 +93,9 @@ Without `--wandb` the same numbers are only printed. On a machine without intern
 | `speed/deals_per_second` | Training speed, without evaluation time. The first value includes compiling. |
 
 Every checkpoint is also uploaded to Weights & Biases, so it survives the rented machine. Use `--no-upload` to keep checkpoints local.
+
+### Limited budget and resuming
+
+`--hours 3` trains for three hours whatever the speed, and still lowers the learning rate and entropy to the end. `--resume` continues from the last checkpoint in `--out`. Time already used counts, so repeat the same command to finish an interrupted run, or raise `--hours` to extend one.
+
+On Runpod, `scripts/pod.sh` does the whole job and then exits. Use it as the container start command with the restart policy "Restart on failure", so the pod stops by itself. Terminate the pod afterwards, because a stopped pod still pays for its disk.

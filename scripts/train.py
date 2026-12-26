@@ -2,7 +2,9 @@
 
     python scripts/train.py --out runs/first --updates 2000 --envs 4096 --wandb
 
-Log in once with `wandb login` before using --wandb.
+Log in once with `wandb login` before using --wandb. With --hours the run ends on
+time however fast the machine is. With --resume it continues from the last
+checkpoint in --out; the time already used counts towards --hours.
 """
 import argparse
 import pickle
@@ -21,7 +23,9 @@ RIVALS = {"greedy": greedy_player, "careful": careful_player}
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, required=True, help="folder for checkpoints")
-    parser.add_argument("--updates", type=int, default=2000)
+    parser.add_argument("--updates", type=int, default=2000, help="ignored with --hours")
+    parser.add_argument("--hours", type=float, help="train for this long, evaluation included")
+    parser.add_argument("--resume", action="store_true", help="continue from the last checkpoint in --out")
     parser.add_argument("--envs", type=int, default=4096, help="deals played in parallel")
     parser.add_argument("--width", type=int, default=256)
     parser.add_argument("--lr", type=float, default=5e-4)
@@ -45,6 +49,22 @@ def main():
     cfg = ppo.Config(envs=args.envs, width=args.width, lr=args.lr)
     print(jax.devices(), cfg, flush=True)
 
+    if args.hours:
+        args.updates = 10**9
+    saved = None
+    files = sorted(args.out.glob("[0-9]*.pkl"))
+    if args.resume and files:
+        with open(files[-1], "rb") as f:
+            saved = pickle.load(f)  # our own file, written by save() below
+        if saved["config"] != cfg._asdict():
+            raise SystemExit(f"{files[-1]} was trained with other settings: {saved['config']}")
+        print(f"continuing from {files[-1]}", flush=True)
+    used = saved["seconds"] if saved else 0.0
+    begin = time.time()
+
+    def seconds():
+        return used + time.time() - begin
+
     run = None
     if args.wandb:
         import wandb
@@ -52,21 +72,32 @@ def main():
         run = wandb.init(
             project=args.project,
             name=args.name or args.out.name,
+            id=saved["wandb_id"] if saved else None,
+            resume="allow",
             config=cfg._asdict()
-            | {"updates": args.updates, "seed": args.seed, "eval_deals": args.eval_deals}
+            | {"updates": args.updates, "hours": args.hours, "seed": args.seed, "eval_deals": args.eval_deals}
             | {"device": jax.devices()[0].device_kind},
         )
         run.define_metric("update")
         run.define_metric("*", step_metric="update")
 
-    clock = {"time": time.time(), "update": 0}
+    progress = (lambda update: min(seconds() / (args.hours * 3600), 1.0)) if args.hours else None
+    clock = {"time": time.time(), "update": saved["state"].update if saved else 0}
 
-    def save(update, params):
-        path = args.out / f"{update:06d}.pkl"
-        with open(path, "wb") as f:
-            pickle.dump({"params": jax.device_get(params), "config": cfg._asdict(), "seed": args.seed}, f)
+    def save(state):
+        path = args.out / f"{state.update:07d}.pkl"
+        data = {
+            "params": jax.device_get(state.params),
+            "state": jax.device_get(state),
+            "config": cfg._asdict(),
+            "seconds": seconds(),
+            "wandb_id": run.id if run else None,
+        }
+        partial = path.with_suffix(".tmp")
+        partial.write_bytes(pickle.dumps(data))
+        partial.replace(path)  # never leaves a half-written checkpoint
         if run and not args.no_upload:
-            run.log_artifact(str(path), name=f"checkpoint-{run.id}", type="model", aliases=["latest", f"update-{update}"])
+            run.log_artifact(str(path), name=f"checkpoint-{run.id}", type="model", aliases=["latest", f"update-{state.update}"])
 
     def evaluate(params):
         net = ppo.make_player(params)
@@ -76,15 +107,17 @@ def main():
             scores |= {f"eval/{name}": float(mean), f"eval/{name}_se": float(se)}
         return scores
 
-    def callback(update, params, info):
+    def callback(state, info):
+        update = state.update
         info = {k: float(v) for k, v in info.items()}  # waits for the device, so the timing is real
         speed = (update - clock["update"]) * cfg.envs / (time.time() - clock["time"])
         data = {"update": update, "deals": update * cfg.envs, "speed/deals_per_second": speed}
+        data["hours"] = seconds() / 3600
         data |= {f"train/{k}": v for k, v in info.items()}
         line = f"update {update}  {speed:.0f} deals/s  entropy {info['entropy']:.3f}"
-        if update % args.every == 0 or update == args.updates:
-            save(update, params)  # first, so that a crash in evaluation loses nothing
-            scores = evaluate(params)
+        if update % args.every == 0 or update == args.updates or (progress and progress(update) >= 1):
+            save(state)  # first, so that a crash in evaluation loses nothing
+            scores = evaluate(state.params)
             data |= scores
             line += "".join(f"  {n} {scores[f'eval/{n}']:+.2f} (se {scores[f'eval/{n}_se']:.2f})" for n in RIVALS)
         print(line, flush=True)
@@ -92,7 +125,16 @@ def main():
             run.log(data)
         clock.update(time=time.time(), update=update)  # leaves evaluation time out of the speed
 
-    ppo.train(jax.random.PRNGKey(args.seed), engine.new_deal, cfg, args.updates, callback, args.log_every)
+    ppo.train(
+        jax.random.PRNGKey(args.seed),
+        engine.new_deal,
+        cfg,
+        args.updates,
+        callback,
+        args.log_every,
+        progress,
+        saved["state"] if saved else None,
+    )
     if run:
         run.finish()
 
