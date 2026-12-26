@@ -7,7 +7,7 @@ name = "scopai"
 version = "0.1.0"
 description = "Scopone scientifico engine and agents in JAX"
 requires-python = ">=3.10"
-dependencies = ["jax", "numpy"]
+dependencies = ["jax", "numpy", "optax"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

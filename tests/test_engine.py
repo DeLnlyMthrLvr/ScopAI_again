@@ -154,6 +154,37 @@ def test_match_end(a, b, winner):
     assert engine.match_winner(jnp.array([a, b])) == winner
 
 
+# --- dealing --------------------------------------------------------------
+
+
+def test_invalid_deals_are_detected():
+    ok = np.asarray(engine.new_deal(jax.random.PRNGKey(0)).where)
+    assert engine.valid_deal(jnp.asarray(ok))
+
+    def swap_until(seat, wanted):
+        """Give `wanted` to seat in exchange for its other cards."""
+        w = ok.copy()
+        for c in wanted:
+            if w[c] != seat:
+                give = next(x for x in np.flatnonzero(w == seat) if x not in wanted)
+                w[c], w[give] = seat, w[c]
+        return engine.valid_deal(jnp.asarray(w))
+
+    assert not swap_until(0, [card(4, s) for s in (C, P, F, D)])  # four of a rank
+    assert not swap_until(1, [card(r, s) for s in (C, D) for r in range(1, 6)])  # no figure
+    assert not swap_until(2, [card(r, C) for r in range(1, 11)])  # no denari
+
+
+def test_every_deal_is_valid():
+    where = np.asarray(jax.vmap(lambda k: engine.new_deal(k).where)(jax.random.split(jax.random.PRNGKey(5), 2000)))
+    for w in where:
+        for seat in range(4):
+            hand = np.flatnonzero(w == seat)
+            ranks = [i % 10 + 1 for i in hand]
+            assert len(hand) == 10 and max(ranks) >= 8 and hand.max() >= 30
+            assert all(ranks.count(r) < 4 for r in ranks)
+
+
 # --- whole deals ----------------------------------------------------------
 
 

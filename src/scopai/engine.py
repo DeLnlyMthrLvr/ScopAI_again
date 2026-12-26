@@ -31,9 +31,27 @@ class State(NamedTuple):
     taken: jax.Array  # bool[40, 40], table cards captured at each step
 
 
+def valid_deal(where):
+    """House rule: every player needs a figure (8, 9, 10) and a denari card,
+    and nobody may hold all four cards of one rank. Otherwise cards are redealt.
+    """
+    held = where[None] == jnp.arange(4)[:, None]  # bool[seat, card]
+    figure = (held & (jnp.asarray(RANK) >= 8)).any(1)
+    denari = (held & (jnp.asarray(SUIT) == DENARI)).any(1)
+    four = held.reshape(4, 4, 10).all(1).any(1)  # axes: seat, suit, rank
+    return (figure & denari & ~four).all()
+
+
 def new_deal(key, leader=0) -> State:
+    """Shuffle and deal, redealing until the hands are valid."""
     seats = jnp.arange(NUM_CARDS, dtype=jnp.int8) % 4
-    return from_hands(jax.random.permutation(key, seats), leader)
+
+    def deal(key):
+        key, sub = jax.random.split(key)
+        return key, jax.random.permutation(sub, seats)
+
+    _, where = jax.lax.while_loop(lambda c: ~valid_deal(c[1]), lambda c: deal(c[0]), deal(key))
+    return from_hands(where, leader)
 
 
 def from_hands(where, leader=0) -> State:
