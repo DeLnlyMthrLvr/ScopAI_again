@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Scopone replays</title>
+<meta name="claude:search" content="Step-by-step replays of scopone scientifico deals between simple computer players. Move through each deal card by card with all four hands open, see every legal move, jump to examples of each house rule, and check the final count. A wine-red card table with white playing cards.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#541321;--deep:#3b0b16;--felt:#742035;--ink:#fff6ec;--soft:#ecc9c4;--gold:#ffcf5c;--card:#fffdf8;--red:#c4122f;--black:#1c1a22}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:800}h1{font-size:clamp(30px,4vw,40px)}h2{font-size:25px}
+p{margin:0}button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:var(--felt);padding:6px 14px}
+button:hover{background:#8b2d44}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.on,.on:hover{background:var(--gold);color:var(--black);font-weight:700}
+.wrap{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,36px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+#games{display:flex;flex-wrap:wrap;gap:8px}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;margin-top:16px;align-items:start}
+#board{background:var(--felt);border-radius:18px;padding:14px;display:grid;gap:10px;grid-template-columns:104px minmax(0,1fr) 104px;grid-template-areas:". n ." "w t e" ". s .";box-shadow:inset 0 0 0 6px var(--deep)}
+.seat{text-align:center;border-radius:12px;padding:8px 4px}.seat.turn{background:var(--deep);box-shadow:0 0 0 2px var(--gold)}
+.seat b{display:block;font-size:15px;line-height:1.2;margin-bottom:6px}.seat small{font-size:14px;font-weight:400;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+#table{grid-area:t;align-self:center;text-align:center;min-height:190px;display:grid;align-content:center;gap:12px}
+.c{width:40px;height:54px;border-radius:6px;background:var(--card);color:var(--black);display:inline-grid;place-content:center;font-weight:800;font-size:19px;line-height:1;text-align:center;box-shadow:0 1px 3px #0007}
+.c i{font-style:normal;font-size:17px;display:block}.c.r{color:var(--red)}.c.d{background:#ffeeb8}
+#table .c{width:54px;height:74px;font-size:25px}#table .c i{font-size:22px}
+.c.played{outline:4px solid var(--gold);transform:translateY(-6px)}.c.taken{outline:4px solid #7fe0ff}
+#nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}#nav input{flex:1 1 180px;height:44px;accent-color:var(--gold)}
+#say{font-size:21px;font-weight:500;min-height:92px;margin-top:10px}#say span{display:block;font-size:16px;font-weight:400;color:var(--soft)}
+#side{background:var(--deep);border-radius:18px;padding:16px}
+#log{height:560px;overflow-y:auto;margin:10px -6px 0;display:grid;gap:2px}
+#log button{background:none;text-align:left;display:grid;grid-template-columns:30px 52px 1fr;gap:6px;padding:6px;font-size:16px;line-height:1.25;width:100%;align-items:center}
+#log button:hover{background:var(--felt)}#log button.on{background:var(--gold)}
+@media(max-width:900px){#main{grid-template-columns:minmax(0,1fr)}#log{height:300px}}
+@media(max-width:560px){#board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n n" "t t" "w e" "s s";padding:12px}.c{width:36px}#table{min-height:170px}}
+</style>
+<div class="wrap">
+<header><h1>Scopone replays</h1><div id="games" role="group" aria-label="Choose a game"></div></header>
+<div id="main">
+<section aria-label="Card table"><div id="board"></div>
+<div id="nav"><button id="first">Start</button><button id="prev">Back</button><button id="next" class="on">Next card</button><button id="play">Play</button><input id="slide" type="range" min="0" max="40" value="0" aria-label="Move number"></div>
+<p id="say" aria-live="polite"></p></section>
+<aside id="side"><h2>Moves</h2><div id="log"></div></aside>
+</div></div>
+<style>
+.lower{background:var(--deep)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:14px}
+.pile{background:var(--bg);border-radius:14px;padding:14px}.pile .row{justify-content:flex-start;margin-top:8px}.pile h3{margin:0;font-size:19px}
+.pile .c{width:34px;height:46px;font-size:16px}.pile .c i{font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:14px}td,th{text-align:left;padding:9px 8px;border-bottom:1px solid #ffffff2e;vertical-align:top}thead th{color:var(--soft);font-weight:500}
+td b{font-size:22px;line-height:1;margin-right:8px}tr.sum td,tr.sum th{border:0;font-size:20px;font-weight:800}
+#rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px 28px;margin-top:14px}
+#rules p{margin-bottom:6px}#rules button{margin:0 6px 6px 0;font-size:15px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}td,th{padding:8px 4px;font-size:15px}}
+</style>
+<div class="lower"><div class="wrap"><h2>Captured so far</h2><div class="two" id="piles"></div></div></div>
+<div class="wrap"><h2>Final count</h2><div id="count"></div></div>
+<div class="lower"><div class="wrap"><h2>Find each rule in these games</h2><div id="rules"></div></div></div>
+<script>{
+const G=/*GAMES*/[];
+const $=i=>document.getElementById(i),S=['♥','♠','♣','♦'],F={1:'A',8:'J',9:'Q',10:'K'},rk=c=>c%10+1,su=c=>c/10|0;
+const nm=c=>(F[rk(c)]||rk(c))+S[su(c)],list=a=>a.map(nm).join(' '),PV=[0,16,12,13,14,15,18,21,10,10,10];
+const by=a=>[...a].sort((x,y)=>rk(x)-rk(y)||su(x)-su(y));
+const el=(c,k='')=>`<span class="c ${su(c)==0||su(c)==3?'r':''} ${su(c)==3?'d':''} ${k}">${F[rk(c)]||rk(c)}<i>${S[su(c)]}</i></span>`;
+const at=(g,n,w)=>g.positions[n].flatMap((x,c)=>x==w?[c]:[]);
+let gi=0,n=0,timer=0;
+const team=s=>s%2?'B':'A';
+const what=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4);
+ if(!m.captures)return'lays it down';
+ if(rk(c)==1)return tab.length?'ace takes the table: '+list(by(t)):'ace on an empty table, keeps it';
+ return'takes '+list(by(t))+(m.scopa?', scopa!':'')};
+const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
+ if(i==39&&m.captures&&!m.leftovers.length&&rk(c)!=1)out.push('Takes the last cards, but the last play never counts as scopa.');
+ if(i==39&&m.leftovers.length)out.push(`Left on the table: ${list(m.leftovers)}. They go to team ${'AB'[m.leftovers_to]}, the last to capture.`);
+ if(rk(c)==1&&tab.length)out.push('An ace never counts as scopa.');
+ const o=m.options.filter(x=>x[0]!=c||x[1].join()!=t.join());
+ out.push(o.length?'Other legal moves: '+o.map(([a,b])=>nm(a)+(b.length?' takes '+(rk(a)==1?'all':list(b)):' laid')).join(', ')+'.':'It was the only legal move.');
+ return out.join(' ')};
+function draw(){const g=G[gi],m=n<40?g.moves[n]:null,last=n?g.moves[n-1]:null;
+ [...$('games').children].forEach((b,i)=>{b.classList.toggle('on',i==gi);b.setAttribute('aria-pressed',i==gi)});
+ const P=['s','e','n','w'];
+ $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>Seat ${s+1}, team ${team(s)} <small>${g.teams[s%2]}</small></b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
+ +`<div id="table">${last?`<div><small>Seat ${last.seat+1} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
+ $('say').innerHTML=last?`Move ${n}: seat ${last.seat+1} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. Seat ${m.seat+1} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;
+ $('slide').value=n;$('prev').disabled=$('first').disabled=!n;$('next').disabled=n==40;
+ $('log').innerHTML=g.moves.map((x,i)=>`<button data-n="${i+1}" class="${i+1==n?'on':''}"><span>${i+1}</span><span>Seat ${x.seat+1}</span><span><b>${nm(x.move[0])}</b> ${what(g,i)}</span></button>`).join('');
+ const cur=$('log').querySelector('.on');$('log').scrollTop=cur?cur.offsetTop-$('log').offsetTop-200:0;
+ const sc=last?last.scopas:[0,0];
+ $('piles').innerHTML=[0,1].map(t=>{const p=at(g,n,5+t);return`<div class="pile"><h3>Team ${'AB'[t]}: ${p.length} cards, ${p.filter(c=>su(c)==3).length} ori, ${sc[t]} scop${sc[t]==1?'a':'e'}</h3><div class="row">${p.sort((x,y)=>su(y)-su(x)||x-y).map(c=>el(c)).join('')||'Nothing yet'}</div></div>`}).join('')}
+function count(){const g=G[gi],p=[0,1].map(t=>at(g,40,5+t)),q=g.points;
+ const prim=a=>{const b=[3,0,1,2].map(s=>a.filter(c=>su(c)==s).sort((x,y)=>PV[rk(y)]-PV[rk(x)])[0]);return b.some(x=>x==null)?'missing a suit':b.map(c=>`${nm(c)} ${PV[rk(c)]}`).join(' + ')+' = '+b.reduce((s,c)=>s+PV[rk(c)],0)};
+ const nap=a=>{let k=0;while(a.includes(30+k))k++;return k>2?`A to ${F[k]||k} of ori`:'no run of A 2 3'};
+ const R=[['Scope','scopas',(t)=>''],['Cards','cards',t=>p[t].length+' cards'],['Ori','denari',t=>p[t].filter(c=>su(c)==3).length+' ori'],['Settebello','settebello',t=>p[t].includes(36)?'has 7♦':''],['Primiera','primiera',t=>prim(p[t])],['Napola','napola',t=>nap(p[t])]];
+ const tot=[0,1].map(t=>R.reduce((s,r)=>s+q[r[1]][t],0));
+ $('count').innerHTML=`<table><thead><tr><th>Points for</th><th>Team A, ${g.teams[0]}</th><th>Team B, ${g.teams[1]}</th></tr></thead><tbody>${R.map(r=>`<tr><th>${r[0]}</th>${[0,1].map(t=>`<td><b>${q[r[1]][t]}</b>${r[2](t)}</td>`).join('')}</tr>`).join('')}<tr class="sum"><th>Total</th><td>${tot[0]}</td><td>${tot[1]}</td></tr></tbody></table>`}
+const combos=(a,r)=>{let k=0;for(let b=1;b<1<<a.length;b++){let s=0,z=0;a.forEach((c,i)=>{if(b>>i&1){s+=rk(c);z++}});if(z>1&&s==r)k++}return k};
+const RULES=[['A card takes several cards that add up to it',(g,m,i,t)=>rk(m.move[0])!=1&&m.move[1].length>1],
+['An equal card must be taken before a sum',(g,m,i,t)=>rk(m.move[0])!=1&&m.move[1].length==1&&combos(t,rk(m.move[0]))>0],
+['The player can choose between captures',(g,m,i,t)=>m.options.filter(o=>o[0]==m.move[0]).length>1],
+['An ace takes the whole table, no scopa',(g,m,i,t)=>rk(m.move[0])==1&&t.length>0],
+['An ace on an empty table goes to its own pile',(g,m,i,t)=>rk(m.move[0])==1&&!t.length],
+['Scopa',(g,m)=>m.scopa],
+['Last play clears the table, no scopa',(g,m,i,t)=>i==39&&m.captures&&rk(m.move[0])!=1&&!m.leftovers.length],
+['Leftover cards go to the last team to capture',(g,m,i)=>i==39&&m.leftovers.length>0]];
+$('rules').innerHTML=RULES.map(([name,f])=>{const h=G.flatMap((g,a)=>g.moves.flatMap((m,i)=>f(g,m,i,at(g,i,4))?[[a,i+1]]:[]));
+ const pick=[];G.forEach((_,a)=>pick.push(...h.filter(x=>x[0]==a).slice(0,2)));
+ return`<div><p>${name}</p>${pick.slice(0,4).map(([a,b])=>`<button data-g="${a}" data-n="${b}">Game ${a+1}, move ${b}</button>`).join('')||'Not in these games'}</div>`}).join('');
+$('games').innerHTML=G.map((g,i)=>`<button data-g="${i}">${i+1}. ${g.teams[0]} v ${g.teams[1]}</button>`).join('');
+const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
+const go=(a,b)=>{const ch=a!=gi;gi=a;n=Math.max(0,Math.min(40,b));draw();if(ch)count();if(n==40&&timer)stop()};
+$('games').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.g,0)}};
+$('log').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(gi,+b.dataset.n)}};
+$('rules').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.g,+b.dataset.n);scrollTo({top:0})}};
+$('first').onclick=()=>{stop();go(gi,0)};$('prev').onclick=()=>{stop();go(gi,n-1)};$('next').onclick=()=>{stop();go(gi,n+1)};
+$('play').onclick=()=>{if(timer)return stop();if(n==40)go(gi,0);$('play').textContent='Pause';timer=setInterval(()=>go(gi,n+1),1600)};
+$('slide').oninput=e=>{stop();go(gi,+e.target.value)};
+addEventListener('keydown',e=>{if(e.target.id=='slide')return;if(e.key=='ArrowRight'){stop();go(gi,n+1)}if(e.key=='ArrowLeft'){stop();go(gi,n-1)}});
+draw();count();
+}</script></body></html>
