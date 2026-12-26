@@ -84,6 +84,8 @@ def main():
     progress = (lambda update: min(seconds() / (args.hours * 3600), 1.0)) if args.hours else None
     clock = {"time": time.time(), "update": saved["state"].update if saved else 0}
 
+    uploads = []  # the latest checkpoint upload
+
     def save(state):
         path = args.out / f"{state.update:07d}.pkl"
         data = {
@@ -97,7 +99,7 @@ def main():
         partial.write_bytes(pickle.dumps(data))
         partial.replace(path)  # never leaves a half-written checkpoint
         if run and not args.no_upload:
-            run.log_artifact(str(path), name=f"checkpoint-{run.id}", type="model", aliases=["latest", f"update-{state.update}"])
+            uploads[:] = [run.log_artifact(str(path), name=f"checkpoint-{run.id}", type="model", aliases=["latest", f"update-{state.update}"])]
 
     def evaluate(params):
         net = ppo.make_player(params)
@@ -136,6 +138,9 @@ def main():
         saved["state"] if saved else None,
     )
     if run:
+        if uploads and not run.offline:
+            uploads[0].wait()  # fails loudly if the last checkpoint did not arrive
+            print(f"last checkpoint is safe in W&B: {uploads[0].name}", flush=True)
         run.finish()
 
 
