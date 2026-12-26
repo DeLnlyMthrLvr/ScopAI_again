@@ -22,7 +22,7 @@ pytest
 - One point each: scopa, most cards, most denari, settebello, primiera. Ties score nothing.
 - Napola: ace, 2, 3 of denari score 3, plus 1 for each card that continues the run.
 - Match to 21 with a 2-point margin.
-- Assumption to confirm: a team that captured no card of some suit cannot win primiera (matters in about 2% of deals).
+- Primiera: best card of each suit (7=21, 6=18, ace=16, 5=15, 4=14, 3=13, 2=12, figures=10). A team missing a suit loses the point; nobody scores on a tie or if both teams miss a suit.
 
 ## Layout
 
@@ -35,6 +35,7 @@ pytest
 | `src/scopai/evaluate.py` | Plays any mix of players, each deal twice with teams swapped |
 | `src/scopai/endgame.py` | Exact solver for the last two tricks |
 | `src/scopai/ppo.py` | Network and PPO self-play |
+| `scripts/replay.py` | Writes a page to step through games move by move |
 | `scripts/train.py` | Trains on the full game, saves checkpoints |
 | `tests/reference.py` | Second, independent engine used to check the first |
 
@@ -74,6 +75,20 @@ Full game, trial on two CPU cores (38,400 deals, 23 minutes), PPO pair against: 
 ## Training
 
 ```
-pip install -U "jax[cuda12]"
-python scripts/train.py --out runs/first
+pip install -e ".[dev,wandb]" "jax[cuda12]"
+wandb login
+python scripts/train.py --out runs/first --wandb
 ```
+
+Without `--wandb` the same numbers are only printed. On a machine without internet, set `WANDB_MODE=offline` and later run `wandb sync` on the folder it names.
+
+| Measure | Meaning |
+|---|---|
+| `eval/greedy`, `eval/careful` | Points per deal against that pair, with `_se` as standard error. The number that matters. |
+| `train/entropy` | How varied the play is. It should fall slowly, not collapse to 0 early. |
+| `train/explained_variance` | How well the critic predicts the result. 1 is perfect, 0 is useless. |
+| `train/kl`, `train/clip_fraction` | How much each update changes the policy. Spikes mean unstable training. |
+| `train/value_loss`, `train/grad_norm` | Critic error and gradient size. |
+| `speed/deals_per_second` | Training speed, without evaluation time. The first value includes compiling. |
+
+Every checkpoint is also uploaded to Weights & Biases, so it survives the rented machine. Use `--no-upload` to keep checkpoints local.

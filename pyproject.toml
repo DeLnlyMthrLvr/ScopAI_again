@@ -11,6 +11,7 @@ dependencies = ["jax", "numpy", "optax"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+wandb = ["wandb"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

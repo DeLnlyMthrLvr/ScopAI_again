@@ -158,11 +158,22 @@ def _loss(params, batch: Batch, entropy_weight, cfg: Config):
     ratio = jnp.exp(logp - batch.logp)
     gain = jnp.minimum(ratio * adv, jnp.clip(ratio, 1 - cfg.clip, 1 + cfg.clip) * adv).mean()
     value_loss = jnp.square(value - batch.target).mean()
-    return -gain + 0.5 * value_loss - entropy_weight * entropy.mean(), (entropy.mean(), value_loss)
+    info = {
+        "entropy": entropy.mean(),
+        "value_loss": value_loss,
+        "explained_variance": 1 - jnp.var(batch.target - value) / (jnp.var(batch.target) + 1e-8),
+        "kl": (ratio - 1 - (logp - batch.logp)).mean(),  # how far the policy moved
+        "clip_fraction": (jnp.abs(ratio - 1) > cfg.clip).mean(),
+    }
+    return -gain + 0.5 * value_loss - entropy_weight * entropy.mean(), info
 
 
 def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=50):
-    """Train from scratch. start(key) returns the state an episode begins from."""
+    """Train from scratch. start(key) returns the state an episode begins from.
+
+    callback(update, params, info) runs every `every` updates and after the last
+    one. info holds the training measures of that update.
+    """
     key, k = jax.random.split(key)
     params = init_params(k, cfg.width)
     total = updates * cfg.epochs * cfg.minibatches
@@ -182,6 +193,7 @@ def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=
             params, opt_state = carry
             part = jax.tree.map(lambda x: x[idx], batch)
             grads, info = jax.grad(_loss, has_aux=True)(params, part, weight, cfg)
+            info["grad_norm"] = optax.global_norm(grads)
             change, opt_state = opt.update(grads, opt_state)
             return (optax.apply_updates(params, change), opt_state), info
 

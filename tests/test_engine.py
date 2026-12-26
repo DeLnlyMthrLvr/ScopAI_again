@@ -142,6 +142,24 @@ def test_primiera_needs_all_suits():
     assert score([(7, x) for x in (C, P, F)]).primiera.tolist() == [0, 1]
 
 
+def test_primiera_tie_gives_no_point():
+    """Two sevens and two sixes each: 78 against 78."""
+    team0 = [(7, C), (7, P), (6, F), (6, D)]
+    team1 = [(6, C), (6, P), (7, F), (7, D)]
+    where = np.full(40, engine.TABLE)  # other cards left out of the comparison
+    where[[card(*c) for c in team0]] = engine.CAPTURED
+    where[[card(*c) for c in team1]] = engine.CAPTURED + 1
+    assert points(engine.from_hands(where)).primiera.tolist() == [0, 0]
+    where[[card(6, D), card(5, D)]] = engine.TABLE, engine.CAPTURED  # 75 against 78
+    assert points(engine.from_hands(where)).primiera.tolist() == [0, 1]
+
+
+def test_primiera_both_teams_missing_a_suit():
+    """Team 0 has no cuori, team 1 has no picche: nobody scores."""
+    team0 = [(r, P) for r in range(1, 11)] + [(7, F), (7, D)]
+    assert score(team0).primiera.tolist() == [0, 0]
+
+
 def test_ties_give_no_point():
     p = score([(r, s) for r in range(1, 6) for s in (C, P, F, D)])
     assert p.cards.tolist() == [0, 0] and p.denari.tolist() == [0, 0]
