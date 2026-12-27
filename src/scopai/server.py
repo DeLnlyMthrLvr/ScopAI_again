@@ -1,9 +1,12 @@
 """Small web server for playing in the browser. Standard library only.
 
-Everybody opens the same address and joins with a name and the match code. The
-server then gives that phone a secret key for its seat. Nobody is the host:
-whoever is at the table can deal. Dev mode needs a second code of 4 digits.
+Everybody opens the same address and writes a name. From there each phone can open
+a table of its own, with a new match code, or join a friend's table with its code.
+The server gives the phone a secret key for its seat. Nobody is the host: whoever
+is at the table can deal. Dev mode needs a second code of 4 digits.
 """
+import hashlib
+import hmac
 import json
 import secrets
 import threading
@@ -15,12 +18,15 @@ from urllib.parse import urlsplit
 
 from .models import BASELINES, load
 from .table import Seat, Table
+from .think import Thinker
 
 AWAY_AFTER = 12  # seconds without a request before a person counts as away
 ABANDONED_AFTER = 30  # seconds without any of its players before a match gives way to a new one
 LETTERS = "BCDFGHJKMNPQRSTVWXZ"  # for match codes: no vowels, nothing that looks alike
 ORDER = (0, 2, 1, 3)  # the second person to join is the partner of the first
 LENGTHS = (21, 11, None)
+MAX_TABLES = 40
+FORGOTTEN_AFTER = 2 * 3600  # seconds without anybody before a table is cleared away
 
 
 def _label(spec):
@@ -31,19 +37,16 @@ def _label(spec):
     return f"{path.parent.name}, update {path.stem.lstrip('0') or 0}" if path.suffix == ".pkl" else path.name
 
 
-def new_codes():
-    return {"match": "".join(secrets.choice(LETTERS) for _ in range(4)), "code": f"{secrets.randbelow(10_000):04d}"}
+def new_code():
+    return "".join(secrets.choice(LETTERS) for _ in range(4))
 
 
-def saved_codes(path, renew_match=False):
-    """Match code and dev code that stay the same between games, kept in a private file."""
-    path, data = Path(path), new_codes()
+def saved_codes(path):
+    """Dev code, and a secret for the passes that phones get, kept in a private file."""
+    path, data = Path(path), {"code": f"{secrets.randbelow(10_000):04d}", "secret": secrets.token_hex(16)}
     if path.exists():
         old = json.loads(path.read_text())
-        if len(str(old.get("code", ""))) == 4:
-            data["code"] = old["code"]
-        if len(str(old.get("match", ""))) == 4 and not renew_match:
-            data["match"] = old["match"]
+        data |= {k: old[k] for k in data if len(str(old.get(k, ""))) == len(data[k])}
     save_codes(path, data)
     return data
 
@@ -56,21 +59,21 @@ def save_codes(path, data):
 
 
 class Lock:
-    """A code that cannot be guessed by trying: wrong tries make everybody wait."""
+    """Keeps codes from being guessed by trying: wrong tries make everybody wait."""
 
-    def __init__(self, code, tries, seconds=60):
-        self.code, self.tries, self.seconds = code, tries, seconds
+    def __init__(self, tries, seconds=60):
+        self.tries, self.seconds = tries, seconds
         self.wrong, self.until = 0, 0.0
 
-    def check(self, code):
+    def check(self, right, problem="wrong code"):
         wait = self.until - time.monotonic()
         if wait > 0:
             raise ValueError(f"too many wrong codes, wait {int(wait) + 1} seconds")
-        if not secrets.compare_digest(str(code or "").strip().upper().encode(), self.code.encode()):
+        if not right:
             self.wrong += 1
             if self.wrong >= self.tries:
                 self.wrong, self.until = 0, time.monotonic() + self.seconds
-            raise ValueError("wrong code")
+            raise ValueError(problem)
         self.wrong = 0
 
 
@@ -92,23 +95,58 @@ def _clean(name):
     return name
 
 
-class Room:
-    """One table, the people who joined and the models on offer."""
+class Shared:
+    """What all tables use together: the models on offer, the dev code and the log."""
 
-    def __init__(self, specs=(), games=Path("runs/games"), match=None, code=None):
+    def __init__(self, specs=(), games=Path("runs/games"), code="0000"):
         self.specs = [str(s) for s in specs] + list(BASELINES)  # only these can be loaded
         self.games = Path(games) if games else None
-        fresh = new_codes()
-        self.match_lock, self.dev_lock = Lock(match or fresh["match"], 8), Lock(code or fresh["code"], 5)
+        self.log_file = self.games.parent / "game.log" if self.games else None
+        self.code, self.dev_lock, self.unlocked = code, Lock(5), set()  # phones that know the dev code
         self.address = None  # where other people reach the game, if known
+        self.lock, self.loaded, self.thinkers = threading.RLock(), {}, {}
+        self.one_at_a_time = threading.Lock()  # one thought uses all processors already
+
+    def model(self, spec, best_move=False):
+        if spec not in self.specs:
+            raise ValueError("unknown player")
+        with self.lock:
+            if (spec, best_move) not in self.loaded:
+                self.loaded[spec, best_move] = load(spec, best_move)
+            return self.loaded[spec, best_move]
+
+    def thinker(self, spec):
+        with self.lock:
+            if spec not in self.thinkers:
+                model = self.model(spec)
+                self.thinkers[spec] = Thinker(model.params) if model.is_network else None
+            return self.thinkers[spec]
+
+    def log(self, *words):
+        """What happened when, for finding connection problems. No codes, keys or cards."""
+        if not self.log_file:
+            return
+        with self.lock:
+            self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            if self.log_file.exists() and self.log_file.stat().st_size > 1_000_000:
+                self.log_file.replace(self.log_file.with_suffix(".old.log"))
+            with open(self.log_file, "a", encoding="utf-8") as f:
+                f.write(" ".join([time.strftime("%H:%M:%S"), *(" ".join(str(w).split()) for w in words)]) + "\n")
+
+
+class Room:
+    """One table and the people who joined it."""
+
+    def __init__(self, shared, code, number=1):
+        self.shared, self.code, self.number = shared, code, number
+        self.specs = shared.specs
         self.table, self.match = None, 0
         self.people = [None] * 4  # who has joined; the AI plays the empty seats
         self.players = [None] * 4  # who plays the current match
         self.models = [self.specs[0]] * 4
         self.target, self.best_move = 21, False
+        self.think = False  # computers think before they play
         self.lock = threading.RLock()
-        self.log_file = self.games.parent / "game.log" if self.games else None
-        self.loaded = {}
 
     def seat_of(self, key):
         for seat, p in enumerate(self.people):
@@ -116,21 +154,38 @@ class Room:
                 return seat
         raise PermissionError("join the table first")
 
-    def model(self, spec, best_move=False):
-        if spec not in self.specs:
-            raise ValueError("unknown player")
-        if (spec, best_move) not in self.loaded:
-            self.loaded[spec, best_move] = load(spec, best_move)
-        return self.loaded[spec, best_move]
+    def _let_think(self, table):
+        """Runs beside the server, so that phones get their answers meanwhile."""
+        while True:
+            with self.lock:
+                if self.table is not table or table.thinking is None:
+                    table.busy = False
+                    return
+                mark, ask = table.question()
+            try:
+                with self.shared.one_at_a_time:
+                    thought = ask()
+            except Exception as error:
+                traceback.print_exc()
+                self.log(f"thinking failed: {type(error).__name__}: {error}")
+                thought = None
+            with self.lock:
+                if self.table is table:
+                    table.answer(mark, thought)
+
+    def wake(self):
+        """Call after every change of the table."""
+        table = self.table
+        if table and table.thinking is not None and not getattr(table, "busy", False):
+            table.busy = True
+            threading.Thread(target=self._let_think, args=(table,), daemon=True).start()
 
     def log(self, *words):
-        """What happened when, for finding connection problems. No codes, keys or cards."""
-        if self.log_file:
-            self.log_file.parent.mkdir(parents=True, exist_ok=True)
-            if self.log_file.exists() and self.log_file.stat().st_size > 1_000_000:
-                self.log_file.replace(self.log_file.with_suffix(".old.log"))
-            with open(self.log_file, "a", encoding="utf-8") as f:
-                f.write(" ".join([time.strftime("%H:%M:%S"), *(" ".join(str(w).split()) for w in words)]) + "\n")
+        self.shared.log(f"table {self.number}:", *words)
+
+    @property
+    def last_seen(self):
+        return max((p.seen for p in self.people if p), default=float("-inf"))
 
     @property
     def playing(self):
@@ -145,24 +200,27 @@ class Room:
 
     # --- what people do -----------------------------------------------------
 
-    def join(self, code, name, seat=None, phone=""):
+    def join(self, name, seat=None, phone=""):
         """Take a seat, and get its key. The same name gets its own seat back once
         the phone that had it is away, for example after closing the page."""
-        self.match_lock.check(code)
         name, phone = _clean(name), str(phone or "")[:40]
         for i, p in enumerate(self.people):
             if p and p.name.casefold() == name.casefold():
-                if p.here and not (phone and p.phone and secrets.compare_digest(phone.encode(), p.phone.encode())):
+                same = bool(phone) and phone == p.phone
+                if same and p.here:
+                    return i  # two pages in one browser share the seat, and its key
+                if p.here:
                     raise ValueError(f"{p.name} is already at the table. If that is you, close the other page and try again in {AWAY_AFTER} seconds")
                 p.phone = phone
                 p.key, p.seen = secrets.token_urlsafe(16), time.monotonic()  # the old phone is out
-                p.unlocked = p.dev = False
+                p.unlocked, p.dev = phone in self.shared.unlocked, False
                 return i
         free = [i for i in ORDER if self.people[i] is None]
         if not free:
             raise ValueError("the table is full")
         seat = seat if seat in free else free[0]
         self.people[seat] = Person(name, phone)
+        self.people[seat].unlocked = phone in self.shared.unlocked
         return seat
 
     def set_name(self, seat, name):
@@ -195,8 +253,10 @@ class Room:
         """Dev mode for one person, who gives the code once."""
         p = self.people[seat]
         if on and not p.unlocked:
-            self.dev_lock.check(code)
+            self.shared.dev_lock.check(secrets.compare_digest(str(code or "").encode(), self.shared.code.encode()))
             p.unlocked = True
+            if len(p.phone) >= 16:  # asked once per phone, not at every new table
+                self.shared.unlocked.add(p.phone)
         p.dev = on
 
     def set_up(self, seat, data):
@@ -205,7 +265,7 @@ class Room:
             if data["target"] not in LENGTHS:
                 raise ValueError("unknown match length")
             self.target = data["target"]
-        if "models" in data or "best_move" in data:
+        if "models" in data or "best_move" in data or "think" in data:
             if not self.people[seat].dev:
                 raise PermissionError("turn on dev mode first")
             if "models" in data:
@@ -213,6 +273,12 @@ class Room:
                     raise ValueError("unknown player")
                 self.models = list(data["models"])
             self.best_move = bool(data.get("best_move", self.best_move))
+            if data.get("think"):
+                try:
+                    self.shared.thinker(self.specs[0])  # compiles on first use, so problems show up here
+                except RuntimeError as error:
+                    raise ValueError(f"the AI cannot think on this computer: {error}") from None
+            self.think = bool(data.get("think", self.think))
 
     def start(self):
         self._not_playing()
@@ -224,12 +290,13 @@ class Room:
                 chosen.append(Seat(p.name))
             else:
                 number = 1 + self.people[:i].count(None)
-                model = self.model(self.models[i] if dev else self.specs[0], dev and self.best_move)
-                chosen.append(Seat(f"AI {number}" if computers > 1 else "AI", model))
+                spec = self.models[i] if dev else self.specs[0]
+                thinker = self.shared.thinker(spec) if dev and self.think else None
+                chosen.append(Seat(f"AI {number}" if computers > 1 else "AI", self.shared.model(spec, dev and self.best_move), thinker))
         save_to = None
-        if self.games:
-            save_to = self.games / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.json"
-        advisor = None if self.specs[0] in BASELINES else self.model(self.specs[0])
+        if self.shared.games:
+            save_to = self.shared.games / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.json"
+        advisor = None if self.specs[0] in BASELINES else self.shared.model(self.specs[0])
         self.table = Table(chosen, secrets.randbits(31), self.target, save_to, advisor)
         self.players = list(self.people)
         self.match += 1
@@ -252,8 +319,8 @@ class Room:
         data = {
             "you": seat,
             "match": self.match,
-            "code": self.match_lock.code,
-            "address": self.address,
+            "code": self.code,
+            "address": self.shared.address,
             "people": [bool(p) for p in self.people],
             "names": [p.name if p else "AI" for p in self.people],
             "here": [bool(p) and p.here for p in self.people],
@@ -268,26 +335,113 @@ class Room:
                 "players": [{"id": s, "label": _label(s)} for s in self.specs],
                 "models": self.models,
                 "best_move": self.best_move,
+                "think": self.think,
             }
         if self._plays(seat):
-            data["table"] = self.table.view(seat) | {"chances": self.table.advice(seat)}
+            data["table"] = self.table.view(seat) | {"chances": self.table.advice(seat), "thinking": self.table.thinking}
             if me.dev:
                 data["table"]["aids"] = self.table.aids(seat)
-                data["table"]["models"] = [s.model.name if s.model else None for s in self.table.seats]
+                data["table"]["models"] = [
+                    s.model.name + (", thinks" if s.thinker else "") if s.model else None for s in self.table.seats
+                ]
         return data
 
 
-def _handler(room):
+class House:
+    """All tables. Each has its own code, people and match."""
+
+    def __init__(self, specs=(), games=Path("runs/games"), code="0000", secret=None):
+        self.shared = Shared(specs, games, code)
+        self.secret = secret or secrets.token_hex(16)
+        self.rooms, self.count = {}, 0
+        self.lock, self.join_lock = threading.RLock(), Lock(8)
+
+    def ticket(self, code):
+        """Proof that a phone sat at the table with this code. After a restart of the
+        game it opens the table again."""
+        return hmac.new(self.secret.encode(), code.encode(), hashlib.sha256).hexdigest()[:32]
+
+    def _open(self, code=None):
+        now = time.monotonic()
+        idle = sorted((r.last_seen, r.code) for r in self.rooms.values() if now - r.last_seen > AWAY_AFTER)
+        for i, (seen, old) in enumerate(idle):
+            if now - seen > FORGOTTEN_AFTER or len(self.rooms) >= MAX_TABLES:
+                del self.rooms[old]
+        if len(self.rooms) >= MAX_TABLES:
+            raise ValueError("there are too many tables, join one of them")
+        while code is None or code in self.rooms:
+            code = new_code()
+        self.count += 1
+        self.rooms[code] = Room(self.shared, code, self.count)
+        return self.rooms[code]
+
+    def _sit(self, room, name, seat, phone):
+        with room.lock:
+            seat = room.join(name, seat, phone)
+            person = room.people[seat]
+            room.log(person.name, "joined, seat", seat)
+            answer = room.view(seat) | {"key": person.key, "ticket": self.ticket(room.code)}
+        for other in list(self.rooms.values()):  # nobody sits at two tables
+            if other is not room and phone:
+                with other.lock:
+                    for i, p in enumerate(other.people):
+                        if p and p.phone == phone and (not other.playing or other.people.count(None) == 3):
+                            other.people[i] = None
+                self._clear(other)
+        return answer
+
+    def _clear(self, room):
+        if not any(room.people):
+            self.rooms.pop(room.code, None)
+
+    def new(self, name, phone=""):
+        """Open a table. Whoever does so gets the first seat."""
+        _clean(name)
+        with self.lock:
+            return self._sit(self._open(), name, 0, str(phone or "")[:40])
+
+    def join(self, code, name, seat=None, phone="", ticket=None):
+        code = str(code or "").strip().upper()
+        with self.lock:
+            sat_here = len(code) == 4 and hmac.compare_digest(str(ticket or "").encode(), self.ticket(code).encode())
+            if not sat_here:
+                self.join_lock.check(code in self.rooms, "there is no table with this code")
+            _clean(name)
+            return self._sit(self.rooms.get(code) or self._open(code), name, seat, str(phone or "")[:40])
+
+    def find(self, key):
+        """The table where this key has a seat."""
+        for room in list(self.rooms.values()):
+            for p in room.people:
+                if p and secrets.compare_digest(p.key.encode(), str(key or "").encode()):
+                    return room
+        raise PermissionError("join a table first")
+
+    def leave(self, room, seat):
+        with self.lock, room.lock:
+            room.leave(seat)
+            self._clear(room)
+
+
+def _handler(house):
     page = Path(__file__).with_name("game.html").read_bytes()
     icon = Path(__file__).with_name("icon.png").read_bytes()
 
     def answer(path, data):
         """Every request holds the key of the seat in its body, so that no tunnel
         or browser can lose it on the way."""
+        if path == "/api/new":
+            return house.new(data.get("name"), data.get("phone"))
         if path == "/api/join":
-            seat = room.join(data.get("code"), data.get("name"), data.get("seat"), data.get("phone"))
-            room.log(room.people[seat].name, "joined, seat", seat)
-            return room.view(seat) | {"key": room.people[seat].key}
+            return house.join(*(data.get(k) for k in ("code", "name", "seat", "phone", "ticket")))
+        room = house.find(data.get("key"))
+        if path == "/api/leave":
+            house.leave(room, room.seat_of(data.get("key")))
+            return {}
+        with room.lock:
+            return at_table(room, path, data)
+
+    def at_table(room, path, data):
         seat = room.seat_of(data.get("key"))
         me = room.people[seat]
         gap = time.monotonic() - me.seen
@@ -309,9 +463,6 @@ def _handler(room):
             room.sit(seat, data["seat"])
         elif path == "/api/free":
             room.free(data["seat"])
-        elif path == "/api/leave":
-            room.leave(seat)
-            return {}
         elif path == "/api/dev":
             room.set_dev(seat, bool(data["on"]), data.get("code"))
         elif path == "/api/setup":
@@ -323,6 +474,7 @@ def _handler(room):
             room.end(seat)
         elif path != "/api/state":
             raise ValueError("unknown request")
+        room.wake()
         return room.view(room.seat_of(data["key"]))
 
     class Handler(BaseHTTPRequestHandler):
@@ -365,10 +517,9 @@ def _handler(room):
                 data = json.loads(raw or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("unknown request")
-                with room.lock:
-                    body = json.dumps(answer(urlsplit(self.path).path, data))
+                body = json.dumps(answer(urlsplit(self.path).path, data))
                 if time.monotonic() - began > 3:
-                    room.log(f"slow answer: {self.path} took {time.monotonic() - began:.0f} s")
+                    house.shared.log(f"slow answer: {self.path} took {time.monotonic() - began:.0f} s")
                 self._send(200, body)
             except PermissionError as error:
                 self._send(403, json.dumps({"error": str(error)}))
@@ -376,17 +527,17 @@ def _handler(room):
                 self._send(400, json.dumps({"error": str(error)}))
             except Exception as error:  # a broken checkpoint, for example
                 traceback.print_exc()
-                room.log(f"error in {self.path}: {type(error).__name__}: {error}")
+                house.shared.log(f"error in {self.path}: {type(error).__name__}: {error}")
                 self._send(500, json.dumps({"error": f"{type(error).__name__}: {error}"}))
 
     return Handler
 
 
-def serve(room, host="127.0.0.1", port=8421, address=None, url=None):
+def serve(house, host="127.0.0.1", port=8421, address=None, url=None):
     """Create the server. `address` is this computer on the local network. `url` is
     where others reach the game when that is somewhere else, such as a tunnel."""
-    server = ThreadingHTTPServer((host, port), _handler(room))
+    server = ThreadingHTTPServer((host, port), _handler(house))
     server.daemon_threads = True
     server.address = f"http://{address or host}:{server.server_address[1]}"
-    room.address = url.rstrip("/") if url else server.address if address else None
+    house.shared.address = url.rstrip("/") if url else server.address if address else None
     return server

@@ -13,7 +13,7 @@ from typing import NamedTuple, Optional
 import jax
 import numpy as np
 
-from . import engine, ppo, replay
+from . import engine, ppo, replay, think
 from .actions import ACE, ACTION_KIND, LAY
 from .models import Model
 
@@ -30,6 +30,7 @@ def _act(act, params, key, state):
 class Seat(NamedTuple):
     name: str
     model: Optional[Model] = None  # None for a person
+    thinker: Optional[think.Thinker] = None  # set for a computer that thinks before it plays
 
 
 class Table:
@@ -55,8 +56,8 @@ class Table:
 
     def _deal(self):
         self.start = self.state = _new_deal(self._key(), self.leader)
-        self.actions, self.moves, self.ready = [], [], set()
-        self._computers()
+        self.actions, self.moves, self.ready, self.thoughts = [], [], set(), {}
+        self._play_on()
 
     @property
     def deal(self):
@@ -80,10 +81,58 @@ class Table:
         won = int(engine.match_winner(np.array(self.score), self.target))
         return None if won < 0 else won
 
-    def _computers(self):
-        while self.turn is not None and self.seats[self.turn].model:
-            model = self.seats[self.turn].model
-            self._apply(int(_act(model.act, model.params, self._key(), self.state)))
+    def _play_on(self):
+        """Play until a person has something to decide: the computers' cards, and in
+        the last round a person's only card, unless it can capture in several ways.
+        Also stops for a computer that has to think, see `thinking`."""
+        while not self.deal_over:
+            if self.thinking is not None:
+                return
+            if self.seats[self.turn].model:
+                self._apply(self._quick_move())
+                continue
+            legal = replay.ids(_legal(self.state))
+            if len(self.actions) < 36 or len(legal) > 1:
+                return
+            self._apply(legal[0])
+            self.moves[-1]["auto"] = True
+
+    def _quick_move(self):
+        model = self.seats[self.turn].model
+        return int(_act(model.act, model.params, self._key(), self.state))
+
+    @property
+    def thinking(self):
+        """Seat of the computer that has to think now, or None. At the opening nothing
+        has been seen yet, so the network just plays."""
+        if self.deal_over or not self.actions or not self.seats[self.turn].thinker:
+            return None
+        return self.turn if len(replay.ids(_legal(self.state))) > 1 else None
+
+    def question(self):
+        """What the thinking computer has to answer: (mark, function without arguments).
+        The function is slow and touches nothing of the table, so it can run elsewhere.
+        It gets the cards as this seat knows them; the real ones stay here."""
+        seat, actions = self.thinking, list(self.actions)
+        known = think.known_to(seat, self.start.where, actions)
+        slack = [think.AI_SLACK if s.model else think.PERSON_SLACK for s in self.seats]
+        seed = int(jax.random.randint(self._key(), (), 0, 2**31 - 1))
+        mark = (len(self.finished), len(actions))
+        return mark, partial(self.seats[seat].thinker.think, known, self.leader, actions, seed, slack)
+
+    def answer(self, mark, thought):
+        """Play what came out of `question`. None: thinking failed, play without it."""
+        if self.thinking is None or mark != (len(self.finished), len(self.actions)):
+            return
+        if thought and thought.action != thought.favourite:
+            table = replay.ids(self.state.where == engine.TABLE)
+            self.thoughts[len(self.actions) + 1] = {
+                "instead_of": replay.describe(thought.favourite, table),
+                "gain": round(thought.gain, 2),
+                "error": round(thought.error, 2),
+            }
+        self._apply(thought.action if thought else self._quick_move())
+        self._play_on()
 
     def _apply(self, action):
         seat, before = self.turn, self.state
@@ -125,13 +174,16 @@ class Table:
                 "total": total,
                 "score": list(self.score),
                 "piles": [replay.ids(where == engine.CAPTURED + t) for t in (0, 1)],
+                "thoughts": self.thoughts,  # move number: where thinking changed the network's choice
             }
         )
         if self.save_to:
             self._save()
 
     def _save(self):
-        seats = [{"name": s.name, "model": s.model.name if s.model else None} for s in self.seats]
+        seats = [
+            {"name": s.name, "model": s.model.name if s.model else None, "thinks": bool(s.thinker)} for s in self.seats
+        ]
         data = {"started": self.started, "target": self.target, "seats": seats, "deals": self.finished}
         data["flags"] = self.flags
         path = Path(self.save_to)
@@ -148,7 +200,7 @@ class Table:
         if not (0 <= action < len(ACTION_KIND) and bool(_legal(self.state)[action])):
             raise ValueError("that move is not legal")
         self._apply(action)
-        self._computers()
+        self._play_on()
 
     def next_deal(self, seat):
         """Deal again once every person has asked for it."""
@@ -229,6 +281,8 @@ class Table:
             start = engine.from_hands(np.array(d["hands"]), d["leader"])
             names = [s.name for s in self.seats]
             self.reviews[deal, with_model] = replay.record(start, d["actions"], names, models, f"Deal {deal}")
+            if with_model:
+                self.reviews[deal, with_model]["thoughts"] = d["thoughts"]
         return self.reviews[deal, with_model]
 
     def flag(self, seat, deal, move, note=""):
