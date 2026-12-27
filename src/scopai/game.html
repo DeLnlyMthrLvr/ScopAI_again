@@ -77,13 +77,15 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .dots{display:flex;gap:16px;justify-content:center;margin:22px 0 4px}.dots i{width:15px;height:15px;border-radius:50%;border:2px solid var(--mute)}.dots i.on{background:var(--text);border-color:var(--text)}.dots.no{animation:no .35s}@keyframes no{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
 
 /* lobby */
+#invite{display:flex;align-items:center;gap:12px;height:52px;margin-top:14px;padding:0 8px 0 18px;border-radius:26px;background:var(--raise);width:100%;flex:none}#invite span{color:var(--mute);font-size:15px}#invite b{font-size:25px;letter-spacing:.12em;font-weight:750;flex:1;text-align:left}#invite i{font-style:normal;font-weight:650;font-size:15px;background:var(--text);color:#10151f;border-radius:18px;height:36px;line-height:36px;padding:0 16px}
+.hero{flex:1;position:relative;min-height:0;max-height:330px;margin:auto 0}.felt{position:absolute;left:50%;top:50%;width:min(38vw,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
+#join{display:grid;gap:14px}#join label{display:grid;gap:6px;font-size:15px;color:var(--mute);font-weight:600}#join .field{color:var(--text);background:var(--raise)}#join .code{text-transform:uppercase;font-size:30px;font-weight:750;letter-spacing:.35em;height:64px}#join p{min-height:22px;color:var(--us);font-weight:600;font-size:15px}
 #lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);display:flex;flex-direction:column;z-index:20}
 #lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
 #round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:124px;margin-left:-62px;transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
-#round .felt{position:absolute;left:50%;top:50%;width:min(38vw,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
-@media(max-height:620px){#round{min-height:0}#round .felt{display:none}#round .av{width:50px;height:50px;font-size:22px}#round .av svg{width:30px;height:30px}#round .nm{margin-top:4px}.flip{height:32px;margin-top:5px}#lobby h1{font-size:34px}
+@media(max-height:620px){#round{min-height:0}.felt{display:none}#invite{height:44px;margin-top:8px}#round .av{width:50px;height:50px;font-size:22px}#round .av svg{width:30px;height:30px}#round .nm{margin-top:4px}.flip{height:32px;margin-top:5px}#lobby h1{font-size:34px}
 #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}#sheet:before{margin-bottom:8px}#sheet h2{font-size:24px}.sum{margin-top:2px}.sum td{padding:2px 0;font-size:16px}.final{font-size:40px;margin-top:6px}.stack{gap:8px;margin-top:10px}#sheet .btn{height:46px}.pad button{height:54px}.pad{margin-top:10px;gap:8px}.dots{margin-top:12px}}
 #turnme{display:none;position:absolute;inset:0;z-index:99;background:var(--night);place-items:center;text-align:center;font-size:20px;font-weight:650}
 @media(orientation:landscape) and (max-height:480px){#turnme{display:grid}}
@@ -100,7 +102,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div><div id="toast" role="status"></div><div id="turnme"><p>Turn your phone upright</p></div>
 </div>
 <script>{
-const $=i=>document.getElementById(i),KEY=(location.pathname.match(/\/s\/([\w-]+)/)||[])[1]||'';
+const $=i=>document.getElementById(i),param=new URLSearchParams(location.search).get('code')||'';
 const PATH=['<path d="M12 21C5 15.4 2 11.7 2 7.9 2 5 4.2 3 6.9 3 9 3 10.9 4.2 12 6.3 13.1 4.2 15 3 17.1 3 19.8 3 22 5 22 7.9c0 3.8-3 7.5-10 13.1Z"/>','<path d="M12 2c4 5 9.2 8 9.2 12.3 0 2.7-2 4.4-4.3 4.4-1.5 0-2.8-.7-3.6-1.9.2 2.2.8 3.8 2 5.2H8.700c1.200-1.400 1.800-3 2-5.200-.8 1.200-2.100 1.900-3.600 1.900-2.300 0-4.300-1.700-4.300-4.400C2.800 10 8 7 12 2Z"/>','<path d="M12 2.200a4.700 4.700 0 0 1 3.900 7.300 4.700 4.700 0 1 1-2.700 7.400c.2 2.100.9 3.700 2.100 5.100H8.700c1.200-1.400 1.900-3 2.100-5.100a4.700 4.700 0 1 1-2.700-7.400A4.700 4.700 0 0 1 12 2.200Z"/>','<path d="M12 1.500 20.600 12 12 22.500 3.400 12Z"/>'];
 const suit=(s,k='')=>`<svg class="s s${s} ${k}" viewBox="0 0 24 24" aria-hidden="true">${PATH[s]}</svg>`;
 const F={1:'A',8:'J',9:'Q',10:'K'},FULL={1:'ace',8:'jack',9:'queen',10:'king'},SUIT=['hearts','spades','clubs','diamonds'];
@@ -122,16 +124,30 @@ let lockd=null;async function stayAwake(){if(!lockd&&navigator.wakeLock)try{lock
 let room=null,T=null,raw='',id='',shown=0,moving=false,pending=false,lost=0,timer=0;
 let pick=null,drag=null,mode='',rev=null,sheet='',opened='';
 const speed=()=>+store.get('speed','1');
-async function call(path,body){
- const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Seat-Key':KEY},body:body&&JSON.stringify(body)}),text=await r.text();
+let key=store.get('key',''),joining=false;
+async function call(path,body={}){
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,...body})}),text=await r.text();
  let data;try{data=JSON.parse(text)}catch{throw new Error('The game is not answering')}
  if(!r.ok)throw Object.assign(new Error(data.error||'Something went wrong'),{known:true,code:r.status});
- if(!path.startsWith('/api/review'))take(data,text);return data}
+ if(data.key){key=data.key;store.set('key',key);delete data.key;return enter(data)}
+ if(path!='/api/review'&&path!='/api/leave')take(data,JSON.stringify(data));return data}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 async function send(path,body={}){try{return await call(path,body)}catch(e){toast(e.known?cap(e.message):'No connection. Trying again...');return null}}
 let tt=0;function toast(m,ms=2600){$('toast').innerHTML=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)}
-async function poll(){clearTimeout(timer);try{await call('/api/state');if(lost>1)toast('Back online');lost=0}catch(e){lost++;if(e.known&&e.code==403){$('lobby').hidden=false;$('lobby').innerHTML='<h1>Scopone</h1><div style="margin:auto 0;font-size:20px">'+(KEY?'This link does not work any more. Ask the host for a new one.':'<b>This address has no seat in it.</b><p style="margin-top:12px">On the computer that runs the game, press Invite on a seat and open the link it gives you. To play as the host from here, use Open on my phone in the menu there.</p><p class="mute" style="margin-top:12px">The right link has /s/ and a code at the end.</p>')+'</div>';return}if(lost==2)toast('No connection. Trying again...',9e6)}
+async function poll(){clearTimeout(timer);if(joining)return;try{if(!key)throw Object.assign(new Error(),{known:true,code:403});await call('/api/state');if(lost>1)toast('Back online');lost=0}
+ catch(e){if(joining)return;if(e.known&&e.code==403)return out();lost++;if(lost==2)toast('No connection. Trying again...',9e6)}
  timer=setTimeout(poll,document.hidden?4000:T?700:1200)}
+// This phone has no seat (any more). After a restart of the game it sits down again by itself.
+async function out(){const had=key,code=store.get('code',''),name=store.get('name','');key='';store.set('key','');
+ if(had&&code&&name&&(!param||param==code))try{return await call('/api/join',{code,name,seat:room?.you})}catch(e){return joinPage(e.known?cap(e.message):'')}
+ joinPage()}
+function enter(data){joining=false;raw='';history.replaceState(null,'','/?code='+data.code);store.set('code',data.code);store.set('name',data.names[data.you]);closeSheet();take(data,JSON.stringify(data));timer=setTimeout(poll,700)}
+function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T=rev=null;raw=id='';mode='';$('stage').hidden=true;const l=$('lobby');l.hidden=false;l.dataset.h='';
+ const art=[36,12,29].map((c,i)=>`<div class="card" style="left:50%;top:50%;transform:rotate(${(i-1)*13}deg) translate(${(i-1)*24}px,${Math.abs(i-1)*7}px) scale(.6)">${face(c)}</div>`).join('');
+ l.innerHTML=`<header><h1>Scopone</h1></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label>Match code<input class="field code" id="jc" maxlength="4" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" value="${esc((param||store.get('code','')).slice(0,4).toUpperCase())}"></label><label>Your name<input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></label><p id="je" role="alert">${esc(error)}</p><button class="btn go wide">Join the table</button></form>`;
+ $('join').onsubmit=async e=>{e.preventDefault();wake();const code=$('jc').value.trim().toUpperCase(),name=$('jn').value.trim();
+  if(code.length<4){$('jc').focus();return $('je').textContent='The match code has 4 letters.'}if(!name){$('jn').focus();return $('je').textContent='Write your name first.'}
+  const b=e.target.querySelector('button');b.disabled=true;document.activeElement?.blur();try{await call('/api/join',{code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';b.disabled=false}}}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockd=null;poll()}});
 function take(data,text){if(text==raw)return;const old=room;raw=text;room=data;T=data.table;
  if(!T){id='';if(mode!='lobby'){closeSheet();rev=null}mode='lobby';drawLobby();if(sheet)refresh();return}
@@ -248,7 +264,7 @@ T0.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b&&e.det
 T0.addEventListener('focusin',e=>{if(e.target.dataset.c&&e.target.matches(':focus-visible'))choose(+e.target.dataset.c)});
 
 // --- looking back at a deal ------------------------------------------------
-async function review(deal,at=0){const d=await call('/api/review?deal='+deal).catch(e=>{toast(cap(e.message));return null});if(!d)return;rev={d,deal,n:at};mode='review';pick=null;closeSheet();build();place(0);step(0)}
+async function review(deal,at=0){const d=await call('/api/review',{deal}).catch(e=>{toast(cap(e.message));return null});if(!d)return;rev={d,deal,n:at};mode='review';pick=null;closeSheet();build();place(0);step(0)}
 function step(k){rev.n=Math.max(0,Math.min(40,rev.n+k));place(300);const m=rev.n?rev.d.moves[rev.n-1]:null;
  table(rev.n).forEach(c=>el[c].classList.toggle('glow',m&&!m.captures&&c==m.move[0]));if(k)m?.captures?FX.take():FX.lay();
  $('say').innerHTML=m?`${rev.n}. ${tell(m)}${m.scopa?', scopa':''}`:`Deal ${rev.deal}, all hands open`;bar()}
@@ -270,12 +286,11 @@ const SHEETS={
  ${sw('sound',sound,'Sound')}
  ${T&&T.history.length?`<button class="opt" data-a="deals"><span>Look back at a deal</span><span>${T.history.length}</span></button>`:''}
  <button class="opt" data-a="name"><span>Your name</span><span>${esc(room.names[room.you])}</span></button>
- ${room.host&&local()?'<button class="opt" data-a="mine"><span>Open on my phone</span><span>Get link</span></button>':''}
  ${sw('dev',room.dev,'Dev mode',room.unlocked?'':'Needs the 4-digit code')}</div>
  <p class="mute" style="font-size:14px;margin:14px 0 6px">Speed</p>${seg('speed',speed(),[['1.6','Calm'],['1','Normal'],['0.55','Fast']])}
  ${room.dev?devInfo():''}
  ${tip?'<p class="mute" style="font-size:14px;margin-top:16px">For full screen, press Share in Safari and choose Add to Home Screen.</p>':''}
- <div class="stack">${T&&room.host?'<button class="btn wide" data-a="end">End the match</button>':''}<button class="btn go wide" data-a="close">${T?'Back to the game':'Done'}</button></div>`},
+ <div class="stack">${T?`<button class="btn wide" data-a="stop">${sure?'End it for everybody?':'End the match'}</button>`:room.playing?'':'<button class="btn wide" data-a="leave">Leave the table</button>'}<button class="btn go wide" data-a="close">${T?'Back to the game':'Done'}</button></div>`},
  result(){const X=T.result,u=room.you%2,o=[u,1-u],P=X.points,w=T.winner,last=T.moves[39];
   const coins=p=>p.filter(c=>su(c)==3).length,nap=p=>{let k=0;while(p.includes(30+k))k++;return k>2?`A to ${F[k]||k}`:''};
   const rows=[['Scope','scopas',()=>''],['Cards','cards',p=>p.length],['Denari','denari',coins],['Settebello','settebello',()=>''],['Primiera','primiera',p=>prim(p)||'no'],['Napola','napola',nap]];
@@ -283,59 +298,63 @@ const SHEETS={
   return`<h2>${w==null?`Deal ${T.deal}`:w<0?'A tie':w==u?'You win!':'They win'}</h2><p class="mute">${last.leftovers.length?`${list(last.leftovers)} left, ${last.leftovers_to==u?'ours':'theirs'}`:'Nothing left on the table'}</p>
   <table class="sum">${rows.map(([t,k,f],i)=>`<tr style="animation-delay:${.12+i*.11}s"><td>${t}</td>${o.map((s,j)=>`<td class="${P[k][s]?(j?'h':'u'):'z'}"><small>${f(X.piles[s])}</small>${P[k][s]}</td>`).join('')}</tr>`).join('')}${T.target?`<tr style="animation-delay:.85s"><td>This deal</td><td class="u">${X.total[u]}</td><td class="h">${X.total[1-u]}</td></tr>`:''}</table>
   <div class="final"><span style="color:var(--us)">${T.score[u]}</span><i>${T.target?`to ${T.target}`:'final'}</i><span style="color:var(--them)">${T.score[1-u]}</span></div>
-  <div class="stack">${w==null?`<button class="btn go wide" data-a="next" ${ready?'disabled':''}>${ready?`Waiting for ${left.join(' and ')||'the deal'}`:'Next deal'}</button>`:room.host?'<button class="btn go wide" data-a="again">Play again</button>':'<p class="mute" style="text-align:center">The host can start another match</p>'}
-  <div class="pair"><button class="btn" data-a="review" data-v="${T.history.length}">Look back</button>${w!=null&&room.host?'<button class="btn" data-a="end">Change table</button>':''}</div></div>`},
+  <div class="stack">${w==null?`<button class="btn go wide" data-a="next" ${ready?'disabled':''}>${ready?`Waiting for ${left.join(' and ')||'the deal'}`:'Next deal'}</button>`:'<button class="btn go wide" data-a="again">Play again</button>'}
+  <div class="pair"><button class="btn" data-a="review" data-v="${T.history.length}">Look back</button>${w!=null?'<button class="btn" data-a="end">Change table</button>':''}</div></div>`},
  deals:()=>`<h2>Look back</h2><div style="margin-top:12px">${T.history.map((h,i)=>`<button class="opt" data-a="review" data-v="${i+1}"><span>Deal ${i+1}</span><span>${h[room.you%2]} to ${h[1-room.you%2]}</span></button>`).reverse().join('')}</div>`,
- name:()=>`<h2>Your name</h2><div class="stack"><input class="field" id="who" maxlength="14" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="Name" value="${room.named?esc(room.names[room.you]):''}"><button class="btn go wide" data-a="savename">Save</button></div>`,
- address:()=>`<h2>Address of the tunnel</h2><p class="mute" style="margin-top:6px">Links to this computer do not open on other phones. Paste the address that VS Code shows for this port.</p><div class="stack"><input class="field" id="addr" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://...devtunnels.ms" value="${esc(store.get('address',''))}"><button class="btn go wide" data-a="saveaddr">Save</button></div>`,
+ name:()=>`<h2>Your name</h2><div class="stack"><input class="field" id="who" maxlength="14" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="Name" value="${esc(room.names[room.you])}"><button class="btn go wide" data-a="savename">Save</button></div>`,
+ address:()=>`<h2>Address of the tunnel</h2><p class="mute" style="margin-top:6px">Paste the address that VS Code shows for this port. Once is enough.</p><div class="stack"><input class="field" id="addr" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://...devtunnels.ms" value="${esc(store.get('address',''))}"><button class="btn go wide" data-a="saveaddr">Save</button></div>`,
  pad:()=>`<h2 style="text-align:center">Dev code</h2><div class="dots" id="dots">${[0,1,2,3].map(i=>`<i class="${i<digits.length?'on':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-a="close" style="font-size:16px;background:none">Cancel</button><button data-d="0">0</button><button data-d="x" style="font-size:16px;background:none">Delete</button></div>`,
  flag:()=>`<h2>Flag card ${rev.n}</h2><p class="mute" style="margin-top:6px">${tell(rev.d.moves[rev.n-1])}</p><div class="stack"><input class="field" id="note" maxlength="300" enterkeyhint="done" placeholder="What was wrong with it?"><button class="btn go wide" data-a="saveflag">Save</button></div>`,
  gone(){const out=played(shown);return`<h2>Cards played</h2><div class="gone">${[3,0,1,2].flatMap(s=>[...Array(10).keys()].map(r=>`<span class="${out.has(s*10+r)?'out':''}">${R(s*10+r)}${suit(s)}</span>`)).join('')}</div><div class="stack"><button class="btn go wide" data-a="close">Back to the game</button></div>`},
  player:()=>`<h2>${who2(models)}</h2><div style="margin-top:12px">${room.players.map(p=>`<button class="opt" data-a="setmodel" data-v="${esc(p.id)}"><span>${esc(p.label)}</span><span>${room.models[models]==p.id?'&#10003;':''}</span></button>`).join('')}</div>`};
 const who2=s=>['You','After you','Your partner','Before you'][s];
-function devInfo(){if(!T)return`<div style="margin-top:14px">${room.host?sw('best',room.best_move,'AI always plays its likeliest move','Off: it mixes its moves, as in training'):''}</div>`;
+function devInfo(){if(!T)return`<div style="margin-top:14px">${sw('best',room.best_move,'AI always plays its likeliest move','Off: it mixes its moves, as in training')}</div>`;
  return`<div style="margin-top:14px">${T.models.map((m,s)=>m?`<div class="opt"><span>${esc(T.seats[s].name)}</span><span>${esc(m)}</span></div>`:'').join('')}${T.aids?'<button class="opt" data-a="gone"><span>Cards played</span><span>'+shown+'</span></button>':''}</div><p class="mute" style="font-size:14px;margin-top:10px">${T.aids?'You play alone with the AI, so all hands are open and you see what the model would play.':'Open hands and advice are off, because other people are at the table. After a deal, look back to see what the model thought.'}</p>`}
 
 // --- lobby -----------------------------------------------------------------
 const local=()=>/^(127\.|localhost|\[::1)/.test(location.host);
 function base(){if(!local())return location.origin;const v=room.address||store.get('address','');try{return v?new URL(/^https?:/.test(v)?v:'https://'+v).origin:''}catch{return''}}
 let lobbyRaw='';
-function drawLobby(){$('stage').hidden=true;$('lobby').hidden=false;const u=room.you,in_=room.people[u];
- const at=[[50,85],[84,49],[50,17],[16,49]],P=room.people,busy=lobbyRaw=='busy';
+function drawLobby(){$('stage').hidden=true;$('lobby').hidden=false;const u=room.you,P=room.people,busy=lobbyRaw=='busy',on=room.playing;
+ const at=[[50,85],[84,49],[50,17],[16,49]];
  const art=[36,12,29].map((c,i)=>`<div class="card" style="left:50%;top:50%;transform:rotate(${(i-1)*13}deg) translate(${(i-1)*24}px,${Math.abs(i-1)*7}px) scale(.6)">${face(c)}</div>`).join('');
- const seat=r=>{const s=(u+r)%4,p=P[s],here=room.here[s],mineTeam=r%2==0;let act='';
-  if(r==0)act=`<button class="flip" data-a="name">${room.named?'Rename':'Your name'}</button>`;
-  else if(room.host){act=`<button class="flip" data-a="kind" data-v="${s}">${p?'Use AI':'Invite'}</button>`;if(p)act=`<button class="flip hot" data-a="link" data-v="${s}">${here?'Send again':'Send link'}</button><br>`+act;else if(room.dev)act+=`<br><button class="flip" data-a="player" data-v="${s}">${esc((room.players.find(x=>x.id==room.models[s])?.label||'').replace(', update ',' '))}</button>`}
-  return`<div class="seat r${r} ${p&&!here&&r?'away':''}" style="left:${at[r][0]}%;top:${at[r][1]}%;--c:var(--${mineTeam?'us':'them'})"><div class="av">${p?esc(room.names[s][0].toUpperCase()):BOT}</div><div class="nm">${p&&r?`<span class="dot ${here?'on':''}"></span>`:''}${esc(room.names[s])}${r==0&&room.named?' (you)':''}</div>${act}</div>`};
- const missing=[1,2,3].filter(s=>P[s]&&!room.here[s]).length,h=`<header><h1>Scopone</h1><button class="round" data-a="menu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg></button></header>
- ${in_?`<div id="round"><div class="felt">${art}</div>${[0,1,2,3].map(seat).join('')}</div>`:'<p style="margin:auto 0;font-size:20px;text-align:center">The AI has this seat for now.<br><span class="mute">Wait here if a friend is setting up the table.</span></p>'}
- ${!in_?'':room.host?`<div class="stack" style="margin-top:8px">${seg('target',String(room.target),[['21','To 21'],['11','To 11'],['null','One deal']])}<button class="btn go wide" data-a="start" ${busy?'disabled':''}>${busy?'Shuffling...':missing?`Deal (${missing} not here yet)`:'Deal'}</button></div>`:`<p style="text-align:center;font-weight:650;height:52px">Waiting for ${esc(room.names[0])} to deal</p>`}`;
+ const seat=r=>{const s=(u+r)%4,p=P[s],here=room.here[s];let act='';
+  if(on);else if(!r)act='<button class="flip" data-a="name">Rename</button>';
+  else if(p)act=here?'':`<button class="flip" data-a="free" data-v="${s}">Use AI</button>`;
+  else{act=`<button class="flip" data-a="sit" data-v="${s}">Sit here</button>`;if(room.dev)act+=`<br><button class="flip" data-a="player" data-v="${s}">${esc((room.players.find(x=>x.id==room.models[s])?.label||'').replace(', update ',' '))}</button>`}
+  return`<div class="seat r${r} ${p&&!here&&r?'away':''}" style="left:${at[r][0]}%;top:${at[r][1]}%;--c:var(--${r%2?'them':'us'})"><div class="av">${p?esc(room.names[s][0].toUpperCase()):BOT}</div><div class="nm">${p&&r?`<span class="dot ${here?'on':''}"></span>`:''}${esc(room.names[s])}${r?'':' (you)'}</div>${act}</div>`};
+ const missing=[1,2,3].map(r=>(u+r)%4).filter(s=>P[s]&&!room.here[s]).length,h=`<header><h1>Scopone</h1><button class="round" data-a="menu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg></button></header>
+ <button id="invite" data-a="invite"><span>Match code</span><b>${esc(room.code)}</b><i>Invite</i></button>
+ <div id="round"><div class="felt">${art}</div>${[0,1,2,3].map(seat).join('')}</div>
+ ${on?'<p style="text-align:center;font-weight:650;height:52px">A match is being played. You join the next one.</p>':`<div class="stack" style="margin-top:8px">${seg('target',String(room.target),[['21','To 21'],['11','To 11'],['null','One deal']])}<button class="btn go wide" data-a="start" ${busy?'disabled':''}>${busy?'Shuffling...':missing?`Deal (${missing} not connected)`:'Deal'}</button></div>`}`;
  if($('lobby').dataset.h!=h){$('lobby').dataset.h=h;$('lobby').innerHTML=h}}
-let sharing=0;
-async function share(s){sharing=s;const b=base();if(!b)return openSheet('address');const url=`${b}/s/${room.keys[s]}`;
- if(navigator.share&&/iPhone|iPad|Android/.test(navigator.userAgent))try{await navigator.share({title:'Scopone',text:'Come and play scopone',url});return}catch(e){if(e.name=='AbortError')return}
+async function invite(){const b=base();if(!b)return openSheet('address');const url=`${b}/?code=${room.code}`;
+ if(navigator.share&&/iPhone|iPad|Android/.test(navigator.userAgent))try{await navigator.share({title:'Scopone',text:`Come and play scopone. Match code: ${room.code}`,url});return}catch(e){if(e.name=='AbortError')return}
  let copied=true;try{await navigator.clipboard.writeText(url)}catch{copied=false}
- openSheet('link',`<h2>${copied?'Link copied':'Copy this link'}</h2><p class="mute" style="margin-top:6px">${s==room.you?'Open it on your own phone. It is your seat, so do not send it to anyone.':'Send it to one person only: whoever has it plays this seat.'} It must be complete, with the part after /s/.</p><div class="stack"><input class="field" readonly value="${esc(url)}" onfocus="this.select()">${local()?'<button class="btn wide" data-a="address">Change the tunnel address</button>':''}<button class="btn go wide" data-a="close">Done</button></div>`)}
+ openSheet('link',`<h2>${copied?'Link copied':'Copy this link'}</h2><p class="mute" style="margin-top:6px">The same link is for everybody, your own phone too. The match code is <b style="color:var(--text)">${esc(room.code)}</b>.</p><div class="stack"><input class="field" readonly value="${esc(url)}" onfocus="this.select()">${local()?'<button class="btn wide" data-a="address">Change the tunnel address</button>':''}<button class="btn go wide" data-a="close">Done</button></div>`)}
 
+let sure=false;
 const DO={
- close:closeSheet,menu:()=>openSheet('menu'),result:()=>openSheet('result'),deals:()=>openSheet('deals'),name:()=>openSheet('name'),gone:()=>openSheet('gone'),flag:()=>openSheet('flag'),
+ close:closeSheet,menu:()=>{sure=false;openSheet('menu')},result:()=>openSheet('result'),deals:()=>openSheet('deals'),name:()=>openSheet('name'),gone:()=>openSheet('gone'),flag:()=>openSheet('flag'),
  sound(){sound=!sound;store.set('sound',sound?'1':'0');refresh();if(sound)FX.lay()},
  speed(v){store.set('speed',v);refresh()},
  async dev(){if(room.dev||room.unlocked){const on=!room.dev;await send('/api/dev',{on});refresh();if(T){build();if(!moving)place(200);bar()}else drawLobby();toast(on?'Dev mode on':'Dev mode off')}else{digits='';openSheet('pad')}},
  next:()=>send('/api/next'),again:()=>send('/api/start'),end:async()=>{await send('/api/end');closeSheet()},
+ stop(){if(sure)return DO.end();sure=true;refresh()},
+ async leave(){if(await send('/api/leave')){key='';store.set('key','');joinPage()}},
+ sit:v=>send('/api/sit',{seat:+v}),free:v=>send('/api/free',{seat:+v}),invite,
  review:v=>review(+v),back:()=>step(-1),fwd:()=>step(1),
  done(){rev=null;mode='play';build();shown=Math.min(shown,T.moves.length);place(0);$('say').textContent='';if(T.result&&shown==40)openSheet('result');else{run();bar()}},
  async saveflag(){const ok=await send('/api/flag',{deal:rev.deal,move:rev.n,note:$('note').value});if(ok){closeSheet();toast('Saved with this match')}},
  async savename(){const v=$('who').value;store.set('name',v);if(await send('/api/name',{name:v}))closeSheet()},
- saveaddr(){store.set('address',$('addr').value.trim());if(base())share(sharing);else toast('That address does not look right')},
- kind(v){const p=[...room.people];p[v]=!p[v];if(p[v])share(+v);send('/api/setup',{people:p}) /* share first: iPhones allow it only right after a tap */},
- link:v=>share(+v),mine:()=>share(room.you),address:()=>openSheet('address'),target:v=>send('/api/setup',{target:v=='null'?null:+v}),
+ saveaddr(){store.set('address',$('addr').value.trim());if(base())invite();else toast('That address does not look right')},
+ address:()=>openSheet('address'),target:v=>send('/api/setup',{target:v=='null'?null:+v}),
  player(v){models=+v;openSheet('player')},async setmodel(v){const m=[...room.models];m[models]=v;if(await send('/api/setup',{models:m}))closeSheet()},
  best:()=>send('/api/setup',{best_move:!room.best_move}),
  async start(){lobbyRaw='busy';drawLobby();await send('/api/start');lobbyRaw='';if(!T)drawLobby()}};
 document.addEventListener('click',async e=>{wake();const b=e.target.closest('button');
  if(e.target.id=='shade'&&sheet!='pad')return closeSheet();if(!b)return;
- if(b.id=='menu')return openSheet('menu');
+ if(b.id=='menu')return DO.menu();
  if(b.dataset.play){const o=T.options.find(o=>o.action==b.dataset.play);if(o)play(o);return}
  if(b.dataset.d){FX.pick();digits=b.dataset.d=='x'?digits.slice(0,-1):(digits+b.dataset.d).slice(0,4);$('dots').querySelectorAll('i').forEach((x,i)=>x.classList.toggle('on',i<digits.length));
   if(digits.length==4){const code=digits;digits='';try{await call('/api/dev',{on:true,code});closeSheet();toast('Dev mode on');if(T){build();if(!moving)place(200);bar()}}catch(x){toast(cap(x.message));if($('dots')){$('dots').classList.remove('no');$('dots').offsetWidth;$('dots').classList.add('no');$('dots').querySelectorAll('i').forEach(i=>i.classList.remove('on'))}}}return}
@@ -347,5 +366,6 @@ for(const x of[$('app'),document.body,document.scrollingElement,$('stage')])x.ad
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(T){build();if(!moving)place(0);bar()}},80)});
 // A sheet with the count makes a small sound for each line, then for the result.
 new MutationObserver(()=>{if(sheet=='result'&&T?.result&&$('sheet').dataset.s!=id){$('sheet').dataset.s=id;for(let i=0;i<6;i++)setTimeout(()=>FX.point(i),150+i*110);if(T.winner!=null&&T.winner>=0)setTimeout(()=>T.winner==room.you%2?FX.win():FX.lose(),950)}}).observe($('sheet'),{childList:true});
-(async()=>{await poll();const n=store.get('name','');if(!room||room.named)return;if(n)send('/api/name',{name:n});else if(!T&&room.people[room.you])openSheet('name')})();
+if(param&&param!=store.get('code',''))key='';
+poll();
 }</script></body></html>

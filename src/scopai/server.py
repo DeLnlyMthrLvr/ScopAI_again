@@ -1,8 +1,8 @@
 """Small web server for playing in the browser. Standard library only.
 
-Each seat has its own secret key, part of that person's link. A key opens only
-that seat, and only the first one (the host) can set up the table. Dev mode needs
-a 4-digit code as well.
+Everybody opens the same address and joins with a name and the match code. The
+server then gives that phone a secret key for its seat. Nobody is the host:
+whoever is at the table can deal. Dev mode needs a second code of 4 digits.
 """
 import json
 import secrets
@@ -11,14 +11,15 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 from .models import BASELINES, load
 from .table import Seat, Table
 
-HOST_SEAT = 0
 AWAY_AFTER = 12  # seconds without a request before a person counts as away
-TRIES, LOCK_SECONDS = 5, 60  # wrong dev codes before everybody has to wait
+ABANDONED_AFTER = 30  # seconds without any of its players before a match gives way to a new one
+LETTERS = "BCDFGHJKMNPQRSTVWXZ"  # for match codes: no vowels, nothing that looks alike
+ORDER = (0, 2, 1, 3)  # the second person to join is the partner of the first
 LENGTHS = (21, 11, None)
 
 
@@ -30,55 +31,88 @@ def _label(spec):
     return f"{path.parent.name}, update {path.stem.lstrip('0') or 0}" if path.suffix == ".pkl" else path.name
 
 
-def new_secrets():
-    return {"keys": [secrets.token_urlsafe(12) for _ in range(4)], "code": f"{secrets.randbelow(10_000):04d}"}
+def new_codes():
+    return {"match": "".join(secrets.choice(LETTERS) for _ in range(4)), "code": f"{secrets.randbelow(10_000):04d}"}
 
 
-def saved_secrets(path, renew=False):
-    """Links and dev code that stay the same between games, kept in a private file."""
-    path = Path(path)
-    if path.exists() and not renew:
-        data = json.loads(path.read_text())
-        if len(data.get("keys", [])) == 4 and len(str(data.get("code", ""))) == 4:
-            return data
-    data = new_secrets()
-    save_secrets(path, data)
+def saved_codes(path, renew_match=False):
+    """Match code and dev code that stay the same between games, kept in a private file."""
+    path, data = Path(path), new_codes()
+    if path.exists():
+        old = json.loads(path.read_text())
+        if len(str(old.get("code", ""))) == 4:
+            data["code"] = old["code"]
+        if len(str(old.get("match", ""))) == 4 and not renew_match:
+            data["match"] = old["match"]
+    save_codes(path, data)
     return data
 
 
-def save_secrets(path, data):
+def save_codes(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch(mode=0o600)
     path.write_text(json.dumps(data))
 
 
-class Room:
-    """One table, the people allowed in and the models on offer."""
+class Lock:
+    """A code that cannot be guessed by trying: wrong tries make everybody wait."""
 
-    def __init__(self, specs=(), games=Path("runs/games"), keys=None, code=None):
+    def __init__(self, code, tries, seconds=60):
+        self.code, self.tries, self.seconds = code, tries, seconds
+        self.wrong, self.until = 0, 0.0
+
+    def check(self, code):
+        wait = self.until - time.monotonic()
+        if wait > 0:
+            raise ValueError(f"too many wrong codes, wait {int(wait) + 1} seconds")
+        if not secrets.compare_digest(str(code or "").strip().upper().encode(), self.code.encode()):
+            self.wrong += 1
+            if self.wrong >= self.tries:
+                self.wrong, self.until = 0, time.monotonic() + self.seconds
+            raise ValueError("wrong code")
+        self.wrong = 0
+
+
+class Person:
+    def __init__(self, name):
+        self.name, self.key, self.seen = name, secrets.token_urlsafe(16), time.monotonic()
+        self.unlocked = self.dev = False  # knows the dev code, has dev mode on
+
+    @property
+    def here(self):
+        return time.monotonic() - self.seen < AWAY_AFTER
+
+
+def _clean(name):
+    name = " ".join(str(name or "").split())[:14]
+    if not name:
+        raise ValueError("write your name first")
+    return name
+
+
+class Room:
+    """One table, the people who joined and the models on offer."""
+
+    def __init__(self, specs=(), games=Path("runs/games"), match=None, code=None):
         self.specs = [str(s) for s in specs] + list(BASELINES)  # only these can be loaded
         self.games = Path(games) if games else None
-        fresh = new_secrets()
-        self.keys, self.code = keys or fresh["keys"], code or fresh["code"]
-        self.links = []  # filled by serve()
+        fresh = new_codes()
+        self.match_lock, self.dev_lock = Lock(match or fresh["match"], 8), Lock(code or fresh["code"], 5)
         self.address = None  # where other people reach the game, if known
         self.table, self.match = None, 0
-        self.people = [True, False, False, False]  # which seats the host keeps for people
-        self.names = ["", "", "", ""]
+        self.people = [None] * 4  # who has joined; the AI plays the empty seats
+        self.players = [None] * 4  # who plays the current match
         self.models = [self.specs[0]] * 4
         self.target, self.best_move = 21, False
-        self.seen = [0.0] * 4  # when each seat last asked for the state
-        self.unlocked, self.dev = set(), set()  # seats that know the code, seats with dev mode on
-        self.wrong, self.locked_until = 0, 0.0
         self.lock = threading.RLock()
         self.loaded = {}
 
     def seat_of(self, key):
-        for seat, k in enumerate(self.keys):
-            if secrets.compare_digest(k.encode(), str(key or "").encode()):
+        for seat, p in enumerate(self.people):
+            if p and secrets.compare_digest(p.key.encode(), str(key or "").encode()):
                 return seat
-        raise PermissionError("this link is not valid")
+        raise PermissionError("join the table first")
 
     def model(self, spec, best_move=False):
         if spec not in self.specs:
@@ -87,44 +121,80 @@ class Room:
             self.loaded[spec, best_move] = load(spec, best_move)
         return self.loaded[spec, best_move]
 
-    def name(self, seat):
-        return self.names[seat] or f"Player {seat + 1}"
+    @property
+    def playing(self):
+        if self.table is None or self.table.winner is not None:
+            return False
+        last = max((p.seen for p, q in zip(self.people, self.players) if p and p is q), default=float("-inf"))
+        return time.monotonic() - last < ABANDONED_AFTER
+
+    def _not_playing(self):
+        if self.playing:
+            raise ValueError("a match is being played")
 
     # --- what people do -----------------------------------------------------
 
+    def join(self, code, name, seat=None):
+        """Take a seat, and get its key. The same name gets its own seat back once
+        the phone that had it is away, for example after closing the page."""
+        self.match_lock.check(code)
+        name = _clean(name)
+        for i, p in enumerate(self.people):
+            if p and p.name.casefold() == name.casefold():
+                if p.here:
+                    raise ValueError(f"{p.name} is already at the table. If that is you, close the other page and try again in {AWAY_AFTER} seconds")
+                p.key, p.seen = secrets.token_urlsafe(16), time.monotonic()  # the old phone is out
+                p.unlocked = p.dev = False
+                return i
+        free = [i for i in ORDER if self.people[i] is None]
+        if not free:
+            raise ValueError("the table is full")
+        seat = seat if seat in free else free[0]
+        self.people[seat] = Person(name)
+        return seat
+
     def set_name(self, seat, name):
-        self.names[seat] = " ".join(str(name).split())[:14]
+        name = _clean(name)
+        if any(p and i != seat and p.name.casefold() == name.casefold() for i, p in enumerate(self.people)):
+            raise ValueError("somebody else has that name")
+        self.people[seat].name = name
+
+    def sit(self, seat, to):
+        """Move to a seat that the AI has."""
+        self._not_playing()
+        if to not in range(4) or self.people[to]:
+            raise ValueError("that seat is taken")
+        self.people[to], self.people[seat] = self.people[seat], None
+
+    def leave(self, seat):
+        self._not_playing()
+        self.people[seat] = None
+
+    def free(self, seat):
+        """Give the seat of somebody who is away to the AI."""
+        self._not_playing()
+        if seat not in range(4) or not self.people[seat]:
+            raise ValueError("nobody has that seat")
+        if self.people[seat].here:
+            raise ValueError(f"{self.people[seat].name} is here")
+        self.people[seat] = None
 
     def set_dev(self, seat, on, code=None):
-        """Dev mode for one person. The code is asked once; wrong ones cost time,
-        since four digits could otherwise be guessed."""
-        if on and seat not in self.unlocked:
-            wait = self.locked_until - time.monotonic()
-            if wait > 0:
-                raise ValueError(f"too many wrong codes, wait {int(wait) + 1} seconds")
-            if not secrets.compare_digest(str(code or "").encode(), self.code.encode()):
-                self.wrong += 1
-                if self.wrong >= TRIES:
-                    self.wrong, self.locked_until = 0, time.monotonic() + LOCK_SECONDS
-                raise ValueError("wrong code")
-            self.wrong = 0
-            self.unlocked.add(seat)
-        (self.dev.add if on else self.dev.discard)(seat)
+        """Dev mode for one person, who gives the code once."""
+        p = self.people[seat]
+        if on and not p.unlocked:
+            self.dev_lock.check(code)
+            p.unlocked = True
+        p.dev = on
 
     def set_up(self, seat, data):
-        """The host changes the table before a match. Models only in dev mode."""
-        self._host(seat)
-        if "people" in data:
-            people = [bool(p) for p in data["people"]]
-            if len(people) != 4 or not people[HOST_SEAT]:
-                raise ValueError("the host keeps the first seat")
-            self.people = people
+        """Change the match before it starts. Models only in dev mode."""
         if "target" in data:
             if data["target"] not in LENGTHS:
                 raise ValueError("unknown match length")
             self.target = data["target"]
         if "models" in data or "best_move" in data:
-            if seat not in self.dev:
+            if not self.people[seat].dev:
                 raise PermissionError("turn on dev mode first")
             if "models" in data:
                 if len(data["models"]) != 4 or any(m not in self.specs for m in data["models"]):
@@ -132,68 +202,64 @@ class Room:
                 self.models = list(data["models"])
             self.best_move = bool(data.get("best_move", self.best_move))
 
-    def _host(self, seat):
-        if seat != HOST_SEAT:
-            raise PermissionError("only the host can do that")
-
-    def start(self, seat):
-        self._host(seat)
-        dev = seat in self.dev  # without it, the first model plays as in training
-        chosen = []
-        for i in range(4):
-            if self.people[i]:
-                chosen.append(Seat(self.name(i)))
+    def start(self):
+        self._not_playing()
+        # Without dev mode the first model plays, as in training.
+        dev = any(p and p.dev for p in self.people)
+        chosen, computers = [], self.people.count(None)
+        for i, p in enumerate(self.people):
+            if p:
+                chosen.append(Seat(p.name))
             else:
-                chosen.append(Seat("AI", self.model(self.models[i] if dev else self.specs[0], dev and self.best_move)))
-        count = 0
-        for i, s in enumerate(chosen):
-            if s.model:
-                count += 1
-                chosen[i] = s._replace(name=f"AI {count}" if sum(bool(x.model) for x in chosen) > 1 else "AI")
+                number = 1 + self.people[:i].count(None)
+                model = self.model(self.models[i] if dev else self.specs[0], dev and self.best_move)
+                chosen.append(Seat(f"AI {number}" if computers > 1 else "AI", model))
         save_to = None
         if self.games:
             save_to = self.games / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.json"
         advisor = None if self.specs[0] in BASELINES else self.model(self.specs[0])
         self.table = Table(chosen, secrets.randbits(31), self.target, save_to, advisor)
+        self.players = list(self.people)
         self.match += 1
 
     def end(self, seat):
-        self._host(seat)
+        self.at_table(seat)
         self.table = None
 
+    def _plays(self, seat):
+        return self.table is not None and self.players[seat] is self.people[seat]
+
     def at_table(self, seat):
-        if not self.table or self.table.seats[seat].model:
-            raise ValueError("you are not at the table")
+        if not self._plays(seat):
+            raise ValueError("you are not in this match")
         return self.table
 
     def view(self, seat):
-        now = time.monotonic()
-        self.seen[seat] = now
-        host, dev = seat == HOST_SEAT, seat in self.dev
+        me = self.people[seat]
+        me.seen = time.monotonic()
         data = {
             "you": seat,
-            "host": host,
             "match": self.match,
-            "people": self.people,
-            "names": [self.name(i) if self.people[i] else "AI" for i in range(4)],
-            "named": bool(self.names[seat]),
-            "here": [now - t < AWAY_AFTER if t else False for t in self.seen],
+            "code": self.match_lock.code,
+            "address": self.address,
+            "people": [bool(p) for p in self.people],
+            "names": [p.name if p else "AI" for p in self.people],
+            "here": [bool(p) and p.here for p in self.people],
             "target": self.target,
-            "dev": dev,
-            "unlocked": seat in self.unlocked,
+            "dev": me.dev,
+            "unlocked": me.unlocked,
+            "playing": self.playing,
             "table": None,
         }
-        if host:
-            data |= {"keys": self.keys, "address": self.address}
-        if dev:
+        if me.dev:
             data |= {
                 "players": [{"id": s, "label": _label(s)} for s in self.specs],
                 "models": self.models,
                 "best_move": self.best_move,
             }
-        if self.table and not self.table.seats[seat].model:
+        if self._plays(seat):
             data["table"] = self.table.view(seat)
-            if dev:
+            if me.dev:
                 data["table"]["aids"] = self.table.aids(seat)
                 data["table"]["models"] = [s.model.name if s.model else None for s in self.table.seats]
         return data
@@ -202,6 +268,43 @@ class Room:
 def _handler(room):
     page = Path(__file__).with_name("game.html").read_bytes()
     icon = Path(__file__).with_name("icon.png").read_bytes()
+
+    def answer(path, data):
+        """Every request holds the key of the seat in its body, so that no tunnel
+        or browser can lose it on the way."""
+        if path == "/api/join":
+            seat = room.join(data.get("code"), data.get("name"), data.get("seat"))
+            return room.view(seat) | {"key": room.people[seat].key}
+        seat = room.seat_of(data.get("key"))
+        me = room.people[seat]
+        if path == "/api/review":
+            return room.at_table(seat).review(int(data["deal"]), me.dev)
+        if path == "/api/play":
+            room.at_table(seat).play(seat, int(data["action"]), int(data["t"]))
+        elif path == "/api/next":
+            room.at_table(seat).next_deal(seat)
+        elif path == "/api/flag":
+            room.at_table(seat).flag(seat, int(data["deal"]), int(data["move"]), data.get("note", ""))
+        elif path == "/api/name":
+            room.set_name(seat, data["name"])
+        elif path == "/api/sit":
+            room.sit(seat, data["seat"])
+        elif path == "/api/free":
+            room.free(data["seat"])
+        elif path == "/api/leave":
+            room.leave(seat)
+            return {}
+        elif path == "/api/dev":
+            room.set_dev(seat, bool(data["on"]), data.get("code"))
+        elif path == "/api/setup":
+            room.set_up(seat, data)
+        elif path == "/api/start":
+            room.start()
+        elif path == "/api/end":
+            room.end(seat)
+        elif path != "/api/state":
+            raise ValueError("unknown request")
+        return room.view(room.seat_of(data["key"]))
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 60  # drops connections that stay silent
@@ -221,11 +324,26 @@ def _handler(room):
             self.end_headers()
             self.wfile.write(body)
 
-        def _answer(self, action):
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            if path == "/icon.png":
+                return self._send(200, icon, "image/png", "max-age=86400")
+            if path == "/" or path.startswith("/s/"):  # /s/ was used by older links
+                return self._send(200, page, "text/html; charset=utf-8")
+            self._send(404, "{}")
+
+        def do_POST(self):
+            size = self.headers.get("Content-Length") or "0"
+            size = int(size) if size.isdigit() else 10**9
+            if size > 10_000:
+                return self._send(413, "{}")
+            raw = self.rfile.read(size)
             try:
+                data = json.loads(raw or b"{}")
+                if not isinstance(data, dict):
+                    raise ValueError("unknown request")
                 with room.lock:
-                    # A custom header: other web sites cannot send it.
-                    body = json.dumps(action(room.seat_of(self.headers.get("X-Seat-Key"))))
+                    body = json.dumps(answer(urlsplit(self.path).path, data))
                 self._send(200, body)
             except PermissionError as error:
                 self._send(403, json.dumps({"error": str(error)}))
@@ -235,52 +353,6 @@ def _handler(room):
                 traceback.print_exc()
                 self._send(500, json.dumps({"error": f"{type(error).__name__}: {error}"}))
 
-        def do_GET(self):
-            url = urlsplit(self.path)
-            if url.path == "/" or url.path.startswith("/s/"):
-                return self._send(200, page, "text/html; charset=utf-8")
-            if url.path == "/icon.png":
-                return self._send(200, icon, "image/png", "max-age=86400")
-            if url.path == "/api/state":
-                return self._answer(room.view)
-            if url.path == "/api/review":
-                deal = parse_qs(url.query).get("deal", ["0"])[0]
-                return self._answer(lambda seat: room.at_table(seat).review(int(deal), seat in room.dev))
-            self._send(404, "{}")
-
-        def do_POST(self):
-            size = self.headers.get("Content-Length") or "0"
-            size = int(size) if size.isdigit() else 10**9
-            if size > 10_000:
-                return self._send(413, "{}")
-            raw = self.rfile.read(size)
-
-            def action(seat):
-                data = json.loads(raw or b"{}")
-                if not isinstance(data, dict):
-                    raise ValueError("unknown request")
-                if self.path == "/api/play":
-                    room.at_table(seat).play(seat, int(data["action"]), int(data["t"]))
-                elif self.path == "/api/next":
-                    room.at_table(seat).next_deal(seat)
-                elif self.path == "/api/flag":
-                    room.at_table(seat).flag(seat, int(data["deal"]), int(data["move"]), data.get("note", ""))
-                elif self.path == "/api/name":
-                    room.set_name(seat, data["name"])
-                elif self.path == "/api/dev":
-                    room.set_dev(seat, bool(data["on"]), data.get("code"))
-                elif self.path == "/api/setup":
-                    room.set_up(seat, data)
-                elif self.path == "/api/start":
-                    room.start(seat)
-                elif self.path == "/api/end":
-                    room.end(seat)
-                else:
-                    raise ValueError("unknown request")
-                return room.view(seat)
-
-            self._answer(action)
-
     return Handler
 
 
@@ -289,9 +361,6 @@ def serve(room, host="127.0.0.1", port=8421, address=None, url=None):
     where others reach the game when that is somewhere else, such as a tunnel."""
     server = ThreadingHTTPServer((host, port), _handler(room))
     server.daemon_threads = True
-    base = f"http://{address or host}:{server.server_address[1]}"
-    # The key is part of the path, because a tunnel can show a page of its own
-    # first and lose anything after a "#".
-    room.links = [f"{base}/s/{key}" for key in room.keys]
-    room.address = url.rstrip("/") if url else None
+    server.address = f"http://{address or host}:{server.server_address[1]}"
+    room.address = url.rstrip("/") if url else server.address if address else None
     return server

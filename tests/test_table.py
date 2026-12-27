@@ -11,7 +11,7 @@ import pytest
 from scopai import engine, replay
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
-from scopai.server import Room, saved_secrets, serve
+from scopai.server import ABANDONED_AFTER, AWAY_AFTER, Room, saved_codes, serve
 from scopai.table import Seat, Table
 
 
@@ -135,93 +135,151 @@ def test_names_cannot_break_the_replay_page():
     assert "</script><b>" not in replay.page([{"names": ["</script><b>x"]}])
 
 
-def request(link, path, body=None, key=None):
-    base, own = link.split("/s/")
-    r = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode())
-    r.add_header("X-Seat-Key", own if key is None else key)
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r) as answer:
-        return answer.read().decode()
+class Phone:
+    """One browser: joins, keeps its key and sends requests over HTTP."""
+
+    def __init__(self, server, name=None, code="KXRT"):
+        self.url, self.key = server.address, ""
+        if name:
+            self.key = self("join", code=code, name=name)["key"]
+
+    def __call__(self, path, **body):
+        r = urllib.request.Request(f"{self.url}/api/{path}", data=json.dumps({"key": self.key, **body}).encode())
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r) as answer:
+            return json.loads(answer.read())
+
+    def refused(self, path, **body):
+        with pytest.raises(urllib.error.HTTPError) as error:
+            self(path, **body)
+        return error.value.code
 
 
 @pytest.fixture
 def room(tmp_path):
-    room = Room(games=tmp_path, code="0042")
-    server = serve(room, port=0)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    room = Room(games=tmp_path, match="KXRT", code="0042")
+    room.server = serve(room, port=0)
+    threading.Thread(target=room.server.serve_forever, daemon=True).start()
     yield room
-    server.shutdown()
-    server.server_close()
+    room.server.shutdown()
+    room.server.server_close()
 
 
-def refused(*args, **kw):
-    with pytest.raises(urllib.error.HTTPError) as error:
-        request(*args, **kw)
-    return error.value.code
+def test_joining_with_the_match_code(room):
+    stranger = Phone(room.server)
+    assert stranger.refused("state") == 403
+    assert stranger.refused("join", code="AAAA", name="X") == 400
+    assert stranger.refused("join", code="KXRT", name="  ") == 400
+    a, b = Phone(room.server, "  Anna  "), Phone(room.server, "Bruno", code=" kxrt ")
+    state = a("state")
+    assert state["names"] == ["Anna", "AI", "Bruno", "AI"]  # the second one is the partner
+    assert state["you"] == 0 and b("state")["you"] == 2 and a.key != b.key
+    assert b.key not in json.dumps(state) and a.key not in json.dumps(state) and room.dev_lock.code not in json.dumps(state)
+    assert stranger.refused("join", code="KXRT", name="anna") == 400  # she is here
+    assert b.refused("name", name="ANNA") == 400
+    b("sit", seat=1)
+    assert a("state")["names"] == ["Anna", "Bruno", "AI", "AI"]
+    assert b.refused("sit", seat=0) == 400 and b.refused("free", seat=0) == 400
+    Phone(room.server, "Carla"), Phone(room.server, "Dario")
+    assert stranger.refused("join", code="KXRT", name="Elena") == 400  # full
+    b("leave")
+    assert b.refused("state") == 403
+    Phone(room.server, "Elena")
+
+
+def test_coming_back_with_the_same_name(room):
+    a, b = Phone(room.server, "Anna"), Phone(room.server, "Bruno")
+    a("start")
+    dealt = b("state")["table"]["dealt"]
+    assert a.refused("free", seat=2) == 400 and a.refused("start") == 400 and a.refused("sit", seat=1) == 400
+    late = Phone(room.server, "Carla")  # during a match: joins, but sees nothing of it
+    assert late("state")["table"] is None and late("state")["playing"]
+    assert late.refused("review", deal=1) == 400 and late.refused("play", action=0, t=0) == 400
+    assert late.refused("end") == 400
+    room.people[2].seen -= AWAY_AFTER + 1
+    again = Phone(room.server, "bruno")
+    assert again("state")["table"]["dealt"] == dealt
+    assert b.refused("state") == 403  # the old page is out
+    a("end")
+    room.people[2].seen -= AWAY_AFTER + 1
+    a("free", seat=2)
+    assert again.refused("state") == 403
+
+
+def test_an_abandoned_match_gives_way(room):
+    a = Phone(room.server, "Anna")
+    a("start")
+    late = Phone(room.server, "Bruno")
+    assert late.refused("start") == 400
+    room.people[0].seen -= ABANDONED_AFTER + 1
+    assert not late("state")["playing"]
+    assert a("state")["table"] and late("state")["playing"]  # she came back in time
+    room.people[0].seen -= ABANDONED_AFTER + 1
+    late("free", seat=0)
+    assert a.refused("state") == 403
+    assert late("start")["table"]
 
 
 def test_server_keeps_seats_apart(room, tmp_path):
-    host, _, friend, _ = room.links
-    assert refused(host, "/api/state", key="wrong") == 403
-    assert refused(host, "/api/state", key="") == 403
-    for path, body in (("/api/start", {}), ("/api/setup", {"target": 11}), ("/api/end", {})):
-        assert refused(friend, path, body) == 403  # only the host
-    assert refused(host, "/api/setup", {"people": [False] * 4}) == 400
-    request(host, "/api/setup", {"people": [True, False, True, False], "target": None})
-    request(friend, "/api/name", {"name": "  B  "})
-    request(host, "/api/start", {})
-    mine, theirs = (json.loads(request(k, "/api/state")) for k in (host, friend))
+    a, b = Phone(room.server, "A"), Phone(room.server, "B")
+    a("setup", target=None)
+    a("start")
+    mine, theirs = a("state"), b("state")
     assert not set(mine["table"]["dealt"]) & set(theirs["table"]["dealt"])
-    assert mine["names"][2] == "B"
-    assert "keys" not in theirs  # a guest cannot open other seats
-    assert json.loads(request(room.links[1], "/api/state"))["table"] is None
-    assert theirs["here"] == [True, False, True, False]  # who has opened their link
-    opened = request(friend, "/s/" + room.keys[2])
-    assert "<title>Scopone</title>" in opened and not any(k in opened for k in [*room.keys, room.code])
-    assert refused(host, "/api/review?deal=1") == 400
+    assert theirs["here"] == [True, False, True, False]
+    assert a.refused("review", deal=1) == 400
+    phones = {0: a, 2: b}
     while not room.table.deal_over:
-        link = room.links[room.table.turn]
-        view = json.loads(request(link, "/api/state"))["table"]
-        request(link, "/api/play", {"action": view["options"][0]["action"], "t": len(view["moves"])})
-    assert len(json.loads(request(friend, "/api/review?deal=1"))["moves"]) == 40
+        phone = phones[room.table.turn]
+        view = phone("state")["table"]
+        phone("play", action=view["options"][0]["action"], t=len(view["moves"]))
+    assert len(b("review", deal=1)["moves"]) == 40
     assert len(list(tmp_path.glob("*.json"))) == 1
+    b("start")  # anybody can deal the next match
 
 
 def test_dev_mode_needs_the_code(room):
-    host, _, friend, _ = room.links
-    state = json.loads(request(host, "/api/state"))
-    assert not state["dev"] and "players" not in state and room.code not in json.dumps(state)
-    assert refused(host, "/api/setup", {"models": ["random"] * 4}) == 403
-    assert refused(host, "/api/dev", {"on": True}) == 400
-    request(host, "/api/dev", {"on": True, "code": "0042"})
-    assert refused(host, "/api/setup", {"models": ["/etc/passwd"] * 4}) == 400  # only models on offer
-    request(host, "/api/setup", {"models": ["random"] * 4})
-    request(host, "/api/start", {})
-    state = json.loads(request(host, "/api/state"))
+    a = Phone(room.server, "A")
+    state = a("state")
+    assert not state["dev"] and "players" not in state and "0042" not in json.dumps(state)
+    assert a.refused("setup", models=["random"] * 4) == 403
+    assert a.refused("dev", on=True) == 400
+    a("dev", on=True, code="0042")
+    assert a.refused("setup", models=["/etc/passwd"] * 4) == 400  # only models on offer
+    a("setup", models=["random"] * 4)
+    state = a("start")
     assert state["table"]["aids"]["hands"] and state["table"]["models"] == [None, "random", "random", "random"]
     # Another person at the table: no open hands, even with the code.
-    request(host, "/api/setup", {"people": [True, False, True, False]})
-    request(host, "/api/start", {})
-    request(friend, "/api/dev", {"on": True, "code": "0042"})
-    for link in (host, friend):
-        assert json.loads(request(link, "/api/state"))["table"]["aids"] is None
+    a("end")
+    b = Phone(room.server, "B")
+    a("start")
+    b("dev", on=True, code="0042")
+    assert a("state")["table"]["aids"] is None and b("state")["table"]["aids"] is None
     # Off and on again needs no code; without it everything is hidden.
-    request(host, "/api/dev", {"on": False})
-    assert "aids" not in json.loads(request(host, "/api/state"))["table"]
-    request(host, "/api/dev", {"on": True})
+    a("dev", on=False)
+    assert "aids" not in a("state")["table"]
+    a("dev", on=True)
 
 
-def test_dev_code_cannot_be_guessed(room):
-    guest = room.links[1]
+def test_codes_cannot_be_guessed(room):
+    guest = Phone(room.server, "Guest")
     for i in range(5):
-        assert refused(guest, "/api/dev", {"on": True, "code": f"{i + 1000}"}) == 400
-    assert refused(guest, "/api/dev", {"on": True, "code": "0042"}) == 400  # even the right one has to wait
-    assert not room.dev
-    room.locked_until = 0
-    request(guest, "/api/dev", {"on": True, "code": "0042"})
+        assert guest.refused("dev", on=True, code=f"{i + 1000}") == 400
+    assert guest.refused("dev", on=True, code="0042") == 400  # even the right one has to wait
+    room.dev_lock.until = 0
+    guest("dev", on=True, code="0042")
+    stranger = Phone(room.server)
+    for i in range(8):
+        assert stranger.refused("join", code=f"{i + 1000}", name="X") == 400
+    assert stranger.refused("join", code="KXRT", name="X") == 400
+    room.match_lock.until = 0
+    Phone(room.server, "X")
 
 
-def test_links_and_code_stay_the_same(tmp_path):
+def test_codes_stay_the_same(tmp_path):
     path = tmp_path / "runs" / "table.json"
-    first = saved_secrets(path)
-    assert saved_secrets(path) == first and path.stat().st_mode & 0o077 == 0
-    assert len(first["code"]) == 4 and saved_secrets(path, renew=True)["keys"] != first["keys"]
+    first = saved_codes(path)
+    assert saved_codes(path) == first and path.stat().st_mode & 0o077 == 0
+    new = saved_codes(path, renew_match=True)
+    assert new["match"] != first["match"] and new["code"] == first["code"]
+    path.write_text(json.dumps({"keys": ["a"] * 4, "code": "1234"}))  # written by an older version
+    assert saved_codes(path)["code"] == "1234" and len(saved_codes(path)["match"]) == 4

@@ -20,9 +20,11 @@ python scripts/play.py --dev-code 1234          # choose the 4 digits for dev mo
 python scripts/play.py --lan                    # others in the same network join
 ```
 
-Made for iPhones held upright. Tap a card to raise it, then tap it again, swipe it up or press the button. Each of the other three seats is a friend or the AI, so one to four people can play. For full screen, press Share in Safari and choose Add to Home Screen.
+Made for iPhones held upright. Everybody opens the same address and joins with the **match code** and a name. The AI plays the empty seats, so one to four people can play. The second person to join is the partner of the first; press "Sit here" to change seats. Anybody at the table can deal. Tap a card to raise it, then tap it again, swipe it up or press the button. For full screen, press Share in Safari and choose Add to Home Screen.
 
-**Friends elsewhere, with VS Code:** start the game, open the Ports view, choose "Forward a Port" and enter 8421. Right-click the port and set Port Visibility to Public, otherwise friends must sign in with your GitHub account. In the game, press Invite on a seat, paste the forwarded address once, and send the link it gives. The forwarded address alone does not open a seat: the right link ends in `/s/` and a code. To play from your own phone, use Open on my phone in the menu. The first time, friends see a Microsoft warning page and press Continue. Whoever has a link can play that seat, so send each to one person. Links and dev code stay the same between games; `--new-links` replaces them. With `--lan`, use a network you trust, because the connection is not encrypted.
+**Friends elsewhere, with VS Code:** start the game, open the Ports view, choose "Forward a Port" and enter 8421. Right-click the port and set Port Visibility to Public, otherwise friends must sign in with your GitHub account. Share the forwarded address and the match code, both for everybody. The first time, friends see a Microsoft warning page and press Continue.
+
+Somebody who closed the page gets the seat back with the same code and name, also in the middle of a match. That works for anybody who types the name of a person who is away, so share the code only with people you trust. The match code stays the same between games; `--new-code` makes a new one. With `--lan`, use a network you trust, because the connection is not encrypted.
 
 **Normal mode** shows only the game. The first model on offer plays.
 
