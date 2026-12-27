@@ -173,16 +173,21 @@ class Table:
             self._advice = (len(self.finished), len(self.actions)), chances
         return self._advice[1]
 
+    def advice(self, seat):
+        """How likely the advisor is to choose each legal move, when it is this
+        seat's turn. It knows only what this seat knows, so it is safe with other
+        people at the table."""
+        if seat != self.turn or self._chances() is None:
+            return {}
+        return {a: round(float(self._chances()[a]), 3) for a in replay.ids(_legal(self.state))}
+
     def aids(self, seat):
-        """Help for testing the AI: open hands and what the advisor would play.
-        None if another person is at the table, because it would be cheating."""
+        """Open hands, for testing the AI. None if another person is at the table,
+        because it would be cheating."""
         if self.people != [seat]:
             return None
         where = np.asarray(self.state.where)
-        aids = {"hands": [replay.ids(where == s) for s in range(4)], "chances": {}}
-        if seat == self.turn and self._chances() is not None:
-            aids["chances"] = {a: round(float(self._chances()[a]), 3) for a in replay.ids(_legal(self.state))}
-        return aids
+        return {"hands": [replay.ids(where == s) for s in range(4)]}
 
     def view(self, seat):
         """Everything the person in this seat may see."""

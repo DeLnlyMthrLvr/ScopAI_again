@@ -26,14 +26,15 @@ Made for iPhones held upright. Everybody opens the same address and joins with t
 
 Somebody who closed the page gets the seat back with the same code and name, also in the middle of a match. That works for anybody who types the name of a person who is away, so share the code only with people you trust. The match code stays the same between games; `--new-code` makes a new one. With `--lan`, use a network you trust, because the connection is not encrypted.
 
-**Normal mode** shows only the game. The first model on offer plays.
+**Normal mode** shows the game and, on your turn, what the AI would play with your cards. This uses only what you can know, so it also works with friends at the table. Each person can turn Suggestions off in the menu. The first model on offer plays.
 
 **Dev mode** (menu, then the 4-digit code) adds:
 - the choice of model for each AI seat, and whether it mixes its moves or always plays the likeliest;
 - looking back at a deal with the chance the model gave to each move, and Flag to mark a strange move with a note;
-- all hands open, the model's advice and the cards already played, only while you are alone with the AI. The server refuses them when another person is at the table.
+- a small chart above your cards with the chance the model gives to each of them;
+- all hands open and the cards already played, only while you are alone with the AI. The server refuses them when another person is at the table.
 
-Finished deals and flags are saved in `runs/games`. If W&B looks in the wrong account, give the full name: `wandb:ENTITY/scopai/checkpoint-RUN_ID:latest`. Checkpoints are Python pickles, which can run code when opened, so load only your own.
+Finished deals and flags are saved in `runs/games`. Connection problems are noted in `runs/game.log`, with names but without codes or cards. If W&B looks in the wrong account, give the full name: `wandb:ENTITY/scopai/checkpoint-RUN_ID:latest`. Checkpoints are Python pickles, which can run code when opened, so load only your own.
 
 ## Test trained models
 

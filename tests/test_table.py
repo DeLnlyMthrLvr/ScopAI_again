@@ -113,9 +113,23 @@ def test_aids_only_for_somebody_alone_with_computers(net):
     alone = Table([Seat("me"), Seat("a", net), Seat("b", net), Seat("c", net)], seed=2)
     aids, view = alone.aids(0), alone.view(0)
     assert sorted(sum(aids["hands"], [])) == sorted(np.flatnonzero(np.asarray(alone.state.where) < 4).tolist())
-    assert set(aids["chances"]) == {o["action"] for o in view["options"]}
-    assert abs(sum(aids["chances"].values()) - 1) < 0.02
     assert "aids" not in view and alone.aids(1) is None
+
+
+def test_advice_uses_only_what_the_seat_knows(net):
+    table = Table([Seat("me"), Seat("a", net), Seat("friend"), Seat("b", net)], seed=4)
+    seat = table.turn
+    advice = table.advice(seat)
+    assert set(advice) == {o["action"] for o in table.view(seat)["options"]}
+    assert abs(sum(advice.values()) - 1) < 0.02
+    assert table.advice(2 - seat) == {}  # not this person's turn
+    # Deal the hidden cards differently: the advice stays exactly the same.
+    where = np.asarray(table.state.where).copy()
+    hidden = np.flatnonzero((where < 4) & (where != seat))
+    where[hidden] = np.random.default_rng(0).permutation(where[hidden])
+    assert (where != np.asarray(table.state.where)).any()
+    table.state, table._advice = table.state._replace(where=jax.numpy.asarray(where)), (None, None)
+    assert table.advice(seat) == advice
 
 
 def test_flags_are_saved(net, tmp_path):
@@ -205,6 +219,26 @@ def test_coming_back_with_the_same_name(room):
     assert again.refused("state") == 403
 
 
+def test_same_phone_can_ask_again(room):
+    a = Phone(room.server)
+    first = a("join", code="KXRT", name="Anna", phone="abc")  # imagine that this answer got lost
+    again = a("join", code="KXRT", name="Anna", phone="abc")
+    assert again["you"] == first["you"] and again["key"] != first["key"]
+    assert a.refused("join", code="KXRT", name="Anna", phone="other") == 400
+    assert a.refused("join", code="KXRT", name="Anna") == 400
+    assert sum(first["people"]) == sum(again["people"]) == 1
+
+
+def test_connection_log_has_no_secrets(room, tmp_path):
+    a = Phone(room.server, "Anna")
+    room.log_file = tmp_path / "game.log"
+    a("state", notes=["/api/state no answer\nfake line"])
+    a("start")
+    text = room.log_file.read_text()
+    assert "no answer fake line" in text and "new match" in text
+    assert a.key not in text and "KXRT" not in text and "0042" not in text
+
+
 def test_an_abandoned_match_gives_way(room):
     a = Phone(room.server, "Anna")
     a("start")
@@ -255,6 +289,7 @@ def test_dev_mode_needs_the_code(room):
     b("dev", on=True, code="0042")
     assert a("state")["table"]["aids"] is None and b("state")["table"]["aids"] is None
     # Off and on again needs no code; without it everything is hidden.
+    assert (a("state")["table"]["chances"] == {}) and "chances" in b("state")["table"]  # simple players give no advice
     a("dev", on=False)
     assert "aids" not in a("state")["table"]
     a("dev", on=True)

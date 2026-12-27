@@ -75,7 +75,8 @@ class Lock:
 
 
 class Person:
-    def __init__(self, name):
+    def __init__(self, name, phone=""):
+        self.phone = phone  # a random mark the phone gave itself, to know it again
         self.name, self.key, self.seen = name, secrets.token_urlsafe(16), time.monotonic()
         self.unlocked = self.dev = False  # knows the dev code, has dev mode on
 
@@ -106,6 +107,7 @@ class Room:
         self.models = [self.specs[0]] * 4
         self.target, self.best_move = 21, False
         self.lock = threading.RLock()
+        self.log_file = self.games.parent / "game.log" if self.games else None
         self.loaded = {}
 
     def seat_of(self, key):
@@ -121,6 +123,15 @@ class Room:
             self.loaded[spec, best_move] = load(spec, best_move)
         return self.loaded[spec, best_move]
 
+    def log(self, *words):
+        """What happened when, for finding connection problems. No codes, keys or cards."""
+        if self.log_file:
+            self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            if self.log_file.exists() and self.log_file.stat().st_size > 1_000_000:
+                self.log_file.replace(self.log_file.with_suffix(".old.log"))
+            with open(self.log_file, "a", encoding="utf-8") as f:
+                f.write(" ".join([time.strftime("%H:%M:%S"), *(" ".join(str(w).split()) for w in words)]) + "\n")
+
     @property
     def playing(self):
         if self.table is None or self.table.winner is not None:
@@ -134,15 +145,16 @@ class Room:
 
     # --- what people do -----------------------------------------------------
 
-    def join(self, code, name, seat=None):
+    def join(self, code, name, seat=None, phone=""):
         """Take a seat, and get its key. The same name gets its own seat back once
         the phone that had it is away, for example after closing the page."""
         self.match_lock.check(code)
-        name = _clean(name)
+        name, phone = _clean(name), str(phone or "")[:40]
         for i, p in enumerate(self.people):
             if p and p.name.casefold() == name.casefold():
-                if p.here:
+                if p.here and not (phone and p.phone and secrets.compare_digest(phone.encode(), p.phone.encode())):
                     raise ValueError(f"{p.name} is already at the table. If that is you, close the other page and try again in {AWAY_AFTER} seconds")
+                p.phone = phone
                 p.key, p.seen = secrets.token_urlsafe(16), time.monotonic()  # the old phone is out
                 p.unlocked = p.dev = False
                 return i
@@ -150,7 +162,7 @@ class Room:
         if not free:
             raise ValueError("the table is full")
         seat = seat if seat in free else free[0]
-        self.people[seat] = Person(name)
+        self.people[seat] = Person(name, phone)
         return seat
 
     def set_name(self, seat, name):
@@ -258,7 +270,7 @@ class Room:
                 "best_move": self.best_move,
             }
         if self._plays(seat):
-            data["table"] = self.table.view(seat)
+            data["table"] = self.table.view(seat) | {"chances": self.table.advice(seat)}
             if me.dev:
                 data["table"]["aids"] = self.table.aids(seat)
                 data["table"]["models"] = [s.model.name if s.model else None for s in self.table.seats]
@@ -273,10 +285,16 @@ def _handler(room):
         """Every request holds the key of the seat in its body, so that no tunnel
         or browser can lose it on the way."""
         if path == "/api/join":
-            seat = room.join(data.get("code"), data.get("name"), data.get("seat"))
+            seat = room.join(data.get("code"), data.get("name"), data.get("seat"), data.get("phone"))
+            room.log(room.people[seat].name, "joined, seat", seat)
             return room.view(seat) | {"key": room.people[seat].key}
         seat = room.seat_of(data.get("key"))
         me = room.people[seat]
+        gap = time.monotonic() - me.seen
+        if gap > 6:
+            room.log(me.name, f"silent for {gap:.0f} s")
+        for text in list(data.get("notes") or [])[:8]:
+            room.log(me.name, "reports:", str(text)[:200])
         if path == "/api/review":
             return room.at_table(seat).review(int(data["deal"]), me.dev)
         if path == "/api/play":
@@ -300,6 +318,7 @@ def _handler(room):
             room.set_up(seat, data)
         elif path == "/api/start":
             room.start()
+            room.log("new match, dealt by", me.name)
         elif path == "/api/end":
             room.end(seat)
         elif path != "/api/state":
@@ -308,6 +327,9 @@ def _handler(room):
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 60  # drops connections that stay silent
+        protocol_version = "HTTP/1.1"  # one connection for many requests, easier on a tunnel
+        disable_nagle_algorithm = True
+        wbufsize = -1  # head and body leave together
 
         def log_message(self, *args):
             pass
@@ -336,14 +358,17 @@ def _handler(room):
             size = self.headers.get("Content-Length") or "0"
             size = int(size) if size.isdigit() else 10**9
             if size > 10_000:
+                self.close_connection = True  # the body stays unread
                 return self._send(413, "{}")
-            raw = self.rfile.read(size)
+            raw, began = self.rfile.read(size), time.monotonic()
             try:
                 data = json.loads(raw or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("unknown request")
                 with room.lock:
                     body = json.dumps(answer(urlsplit(self.path).path, data))
+                if time.monotonic() - began > 3:
+                    room.log(f"slow answer: {self.path} took {time.monotonic() - began:.0f} s")
                 self._send(200, body)
             except PermissionError as error:
                 self._send(403, json.dumps({"error": str(error)}))
@@ -351,6 +376,7 @@ def _handler(room):
                 self._send(400, json.dumps({"error": str(error)}))
             except Exception as error:  # a broken checkpoint, for example
                 traceback.print_exc()
+                room.log(f"error in {self.path}: {type(error).__name__}: {error}")
                 self._send(500, json.dumps({"error": f"{type(error).__name__}: {error}"}))
 
     return Handler

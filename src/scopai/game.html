@@ -89,6 +89,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}#sheet:before{margin-bottom:8px}#sheet h2{font-size:24px}.sum{margin-top:2px}.sum td{padding:2px 0;font-size:16px}.final{font-size:40px;margin-top:6px}.stack{gap:8px;margin-top:10px}#sheet .btn{height:46px}.pad button{height:54px}.pad{margin-top:10px;gap:8px}.dots{margin-top:12px}}
 #turnme{display:none;position:absolute;inset:0;z-index:99;background:var(--night);place-items:center;text-align:center;font-size:20px;font-weight:650}
 @media(orientation:landscape) and (max-height:480px){#turnme{display:grid}}
+.hist{position:relative;width:100%;height:52px;pointer-events:none}.hist div{position:absolute;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}.hist span{font-size:11.5px;letter-spacing:-.02em;line-height:15px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}.hist i{width:100%;border-radius:4px 4px 2px 2px;background:#5a6a85}.hist .top i{background:var(--ok)}.hist .top span{color:var(--text)}
 .chips{display:flex;gap:6px;overflow-x:auto;width:100%;touch-action:pan-x;justify-content:safe center;scrollbar-width:none}.chip{flex:none;height:32px;border-radius:16px;background:var(--raise);padding:0 12px;font-size:14px;font-weight:650;line-height:32px;white-space:nowrap}.chip.top{background:#3a4a35}
 .gone{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:14px}.gone span{height:34px;border-radius:6px;background:var(--paper);color:#171c28;font-weight:750;font-size:14px;display:grid;place-items:center;grid-auto-flow:column;gap:1px}.gone .out{opacity:.17}
 @media(prefers-reduced-motion:reduce){.sum tr,#sweep.on,.dots.no{animation:none}#shout.on{animation-name:fade}@keyframes fade{20%,80%{opacity:1}}}
@@ -125,21 +126,32 @@ let room=null,T=null,raw='',id='',shown=0,moving=false,pending=false,lost=0,time
 let pick=null,drag=null,mode='',rev=null,sheet='',opened='';
 const speed=()=>+store.get('speed','1');
 let key=store.get('key',''),joining=false;
-async function call(path,body={}){
- const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,...body})}),text=await r.text();
+const phone=store.get('phone','')||[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');store.set('phone',phone);
+// Joining again from the same phone is harmless, so a lost answer is simply asked again.
+async function join(body){for(let i=0;;i++)try{return await call('/api/join',{...body,phone})}catch(e){if(e.known||i==2)throw e}}
+// A tunnel or a phone can lose a request without any error, so none waits for ever.
+let notes=[];const note=m=>{if(notes.length<8)notes.push(String(m).slice(0,200))};
+addEventListener('error',e=>note(`error ${e.message} line ${e.lineno}`));addEventListener('unhandledrejection',e=>note(`error ${e.reason?.message||e.reason}`));
+async function ask(path,body,ms){const stop=new AbortController(),t=setTimeout(()=>stop.abort(),ms);
+ try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:stop.signal,cache:'no-store'});return[r,await r.text()]}catch(e){throw new Error(stop.signal.aborted?'no answer':'no connection: '+e.message)}finally{clearTimeout(t)}}
+async function call(path,body={},ms=path=='/api/state'?5000:path=='/api/start'||path=='/api/review'?45000:9000){
+ const told=notes;notes=[];let r,text;
+ try{[r,text]=await ask(path,JSON.stringify({key,...body,...(told.length?{notes:told}:{})}),ms)}catch(e){notes=told;note(`${path} ${e.message}`);throw e}
  let data;try{data=JSON.parse(text)}catch{throw new Error('The game is not answering')}
  if(!r.ok)throw Object.assign(new Error(data.error||'Something went wrong'),{known:true,code:r.status});
  if(data.key){key=data.key;store.set('key',key);delete data.key;return enter(data)}
- if(path!='/api/review'&&path!='/api/leave')take(data,JSON.stringify(data));return data}
+ if(path!='/api/review'&&path!='/api/leave')try{take(data,JSON.stringify(data))}catch(e){note(`error in take ${e.message}`);raw=id='';moving=running=false}
+ return data}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 async function send(path,body={}){try{return await call(path,body)}catch(e){toast(e.known?cap(e.message):'No connection. Trying again...');return null}}
 let tt=0;function toast(m,ms=2600){$('toast').innerHTML=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)}
-async function poll(){clearTimeout(timer);if(joining)return;try{if(!key)throw Object.assign(new Error(),{known:true,code:403});await call('/api/state');if(lost>1)toast('Back online');lost=0}
- catch(e){if(joining)return;if(e.known&&e.code==403)return out();lost++;if(lost==2)toast('No connection. Trying again...',9e6)}
- timer=setTimeout(poll,document.hidden?4000:T?700:1200)}
+let asked=0;
+async function poll(){clearTimeout(timer);if(joining)return;asked=Date.now();try{if(!key)throw Object.assign(new Error(),{known:true,code:403});await call('/api/state');if(lost>1)toast('Back online');lost=0}
+ catch(e){if(joining)return;if(e.known&&e.code==403)return out();lost++;if(lost==2)toast('Reconnecting...',9e6)}
+ clearTimeout(timer);timer=setTimeout(poll,document.hidden?4000:T?700:1200)}
 // This phone has no seat (any more). After a restart of the game it sits down again by itself.
 async function out(){const had=key,code=store.get('code',''),name=store.get('name','');key='';store.set('key','');
- if(had&&code&&name&&(!param||param==code))try{return await call('/api/join',{code,name,seat:room?.you})}catch(e){return joinPage(e.known?cap(e.message):'')}
+ if(had&&code&&name&&(!param||param==code))try{return await join({code,name,seat:room?.you})}catch(e){return joinPage(e.known?cap(e.message):'')}
  joinPage()}
 function enter(data){joining=false;raw='';history.replaceState(null,'','/?code='+data.code);store.set('code',data.code);store.set('name',data.names[data.you]);closeSheet();take(data,JSON.stringify(data));timer=setTimeout(poll,700)}
 function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T=rev=null;raw=id='';mode='';$('stage').hidden=true;const l=$('lobby');l.hidden=false;l.dataset.h='';
@@ -147,8 +159,10 @@ function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T
  l.innerHTML=`<header><h1>Scopone</h1></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label>Match code<input class="field code" id="jc" maxlength="4" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" value="${esc((param||store.get('code','')).slice(0,4).toUpperCase())}"></label><label>Your name<input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></label><p id="je" role="alert">${esc(error)}</p><button class="btn go wide">Join the table</button></form>`;
  $('join').onsubmit=async e=>{e.preventDefault();wake();const code=$('jc').value.trim().toUpperCase(),name=$('jn').value.trim();
   if(code.length<4){$('jc').focus();return $('je').textContent='The match code has 4 letters.'}if(!name){$('jn').focus();return $('je').textContent='Write your name first.'}
-  const b=e.target.querySelector('button');b.disabled=true;document.activeElement?.blur();try{await call('/api/join',{code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';b.disabled=false}}}}
+  const b=e.target.querySelector('button');b.disabled=true;document.activeElement?.blur();try{await join({code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';b.disabled=false}}}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockd=null;poll()}});
+for(const x of['online','pageshow'])addEventListener(x,()=>{if(room)poll()});
+setInterval(()=>{if(!joining&&!document.hidden&&Date.now()-asked>9000)poll()},3000);
 function take(data,text){if(text==raw)return;const old=room;raw=text;room=data;T=data.table;
  if(!T){id='';if(mode!='lobby'){closeSheet();rev=null}mode='lobby';drawLobby();if(sheet)refresh();return}
  const now=data.match+'.'+T.deal;$('lobby').hidden=true;$('stage').hidden=false;
@@ -204,14 +218,15 @@ function seats(){if(!T)return;const k=n(),turn=k<40&&!moving?(rev?rev.d.moves[k]
 function who(s){return s==room.you?'You':esc(T.seats[s].name)}
 function tell(m){const c=rev?m.move[0]:m.card,t=rev?m.move[1]:m.takes,W=who(m.seat),p=m.seat==room.you?'':'s';return rk(c)==1?(t.length?`${W} take${p} everything with ${nm(c)}`:`${W} keep${p} ${nm(c)}`):t.length?`${W} take${p} ${list(t)} with ${nm(c)}`:`${W} lay${p} ${nm(c)}`}
 
-async function dealOut(){moving=true;measure();$('say').textContent='';$('bar').innerHTML='';el.forEach((d,c)=>{time(d,0);d.className='card down';put(d,W/2,(G.t0+G.t1)/2,.8,0,1,0)});plates();seats();await wait(40);
+async function dealOut(){const mineNow=id;setTimeout(()=>{if(id==mineNow&&moving&&!running&&!shown){moving=false;place(0);bar();run()}},6000);moving=true;measure();$('say').textContent='';$('bar').innerHTML='';el.forEach((d,c)=>{time(d,0);d.className='card down';put(d,W/2,(G.t0+G.t1)/2,.8,0,1,0)});plates();seats();await wait(40);
  const me=hand(room.you,0),f=fan(me),fast=document.hidden?0:1;
  me.forEach((c,i)=>setTimeout(()=>{time(el[c],420);el[c].style.opacity=1;put(el[c],f[c].x,f[c].y,f[c].s,f[c].rot,f[c].z)},i*45*fast));for(let i=0;i<10;i++)FX.deal(i);
  await wait(620*fast);me.forEach((c,i)=>setTimeout(()=>el[c].classList.remove('down'),i*30*fast));await wait(480*fast);
  place(200);$('say').innerHTML=T.leader==room.you?'You lead':`${who(T.leader)} leads`;await wait(350*fast);moving=false;seats();bar();run()}
 
 let running=false;
-async function run(){ // shows the moves that this phone has not shown yet, one by one
+async function run(){try{await show1()}catch(e){note(`error in run ${e.message}`);running=moving=false;if(T){shown=T.moves.length;build();place(0);bar()}}}
+async function show1(){ // shows the moves that this phone has not shown yet, one by one
  if(running||moving||rev||!T)return;running=true;const mineNow=id;
  while(T&&id==mineNow&&!rev&&shown<T.moves.length){const m=T.moves[shown];moving=true;seats();
   const hurry=document.hidden||T.moves.length-shown>7,q=hurry?0:speed();
@@ -232,20 +247,27 @@ async function show(m,q){const d=el[m.card],r=rel(m.seat),team=m.seat%2,c=`var(-
  all.forEach(x=>el[x].style.opacity=0);const pl=$(team==room.you%2?'pu':'pt');pl.classList.remove('hit');pl.offsetWidth;pl.classList.add('hit')}
 
 // --- choosing and playing --------------------------------------------------
-let told='';
+let told='',hints=store.get('hints','1')=='1';
+const pct=p=>p>0&&p<.005?'<1%':Math.round(p*100)+'%';
+// One bar above each card in hand. A card that can be played in more than one way counts them together.
+function histogram(ch){const cs=G.fan||[],p={};for(const o of T.options)p[o.card]=(p[o.card]||0)+(ch[o.action]||0);const top=Math.max(...Object.values(p)),N=cs.length,f=fan(cs),w=Math.min(28,G.step-5);
+ return`<div class="hist" role="img" aria-label="${cs.map(c=>`${say(c)} ${Math.round((p[c]||0)*100)}%`).join(', ')}">${cs.map((c,i)=>{const v=p[c]||0,x=f[c].x-(i<N-1?(76*G.hs-G.step)/2:0);return`<div class="${v==top?'top':''}" style="left:${(x-12).toFixed(1)}px;width:${w.toFixed(1)}px"><span>${Math.round(v*100)}%</span><i style="height:${(2+32*v).toFixed(1)}px"></i></div>`}).join('')}</div>`}
 function bar(){const b=$('bar');if(!T||moving&&!rev)return b.innerHTML='';
  if(rev)return reviewBar();
  if(T.result&&shown==40){b.innerHTML=opened&&!sheet?'<button class="btn go" data-a="result">Show the count</button>':'';return}
  if(!canPlay()){told='';const s=T.turn;b.innerHTML=!pending&&s!=null&&shown==T.moves.length&&s!=room.you?`<p class="mute">${room.here[s]?`Waiting for ${who(s)}`:`${who(s)} is not connected`}</p>`:'';return}
  if(told!=id+shown){told=id+shown;FX.turn()}
- const o=options(),ch=T.aids?.chances||{};
- const pc=x=>ch[x.action]!=null?` <span style="opacity:.6">${Math.round(ch[x.action]*100)}%</span>`:'';
- if(!o.length){const best=Object.entries(ch).filter(x=>x[1]>=.005).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([a,p])=>[T.options.find(x=>x.action==a),p]);
-  b.innerHTML=best.length?`<div class="chips">${best.map(([x,p],i)=>`<span class="chip ${i?'':'top'}">${nm(x.card)}${x.takes.length?' takes '+(rk(x.card)==1?'all':list(x.takes)):''} ${Math.round(p*100)}%</span>`).join('')}</div>`:'<p>Your turn</p>';return}
+ const o=options(),ch=hints?T.chances:{};
+ const pc=x=>ch[x.action]!=null?` <span style="opacity:.6">${pct(ch[x.action])}</span>`:'';
+ if(!o.length){if(!Object.keys(ch).length)return b.innerHTML='<p>Your turn</p>';if(room.dev)return b.innerHTML=histogram(ch);
+  const best=Object.entries(ch).filter(x=>x[1]>=.005).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([a,p])=>[T.options.find(x=>x.action==a),p]);
+  b.innerHTML=`<div class="chips"><span class="chip" style="background:none;padding:0 4px 0 0;color:var(--mute)">Suggested</span>${best.map(([x,p],i)=>`<span class="chip ${i?'':'top'}">${nm(x.card)}${x.takes.length?' takes '+(rk(x.card)==1?'all':list(x.takes)):''} ${pct(p)}</span>`).join('')}</div>`;return}
  b.innerHTML=o.map(x=>`<button class="btn go ${o.length>1?'two':''}" data-play="${x.action}">${rk(x.card)==1?(x.takes.length?'Take everything':'Keep the ace'):x.takes.length?`Take ${list(x.takes)}`:'Lay it down'}${pc(x)}</button>`).join('')}
 function choose(c,quiet){if(pick===c)return;pick=c;if(!quiet)FX.pick();if(!moving)place(170);else{const f=fan(hand(room.you,shown));for(const x in f)if(!drag||x!=drag.c){time(el[x],170);put(el[x],f[x].x,f[x].y,f[x].s,f[x].rot,f[x].z)}}bar()}
 async function play(o){if(!canPlay())return;pending=true;const t=T.moves.length,c=o.card;bar();const p=spots([...table(shown),c])[c];if(!o.takes.length){time(el[c],280);put(el[c],p.x,p.y,p.s,p.rot,30)}
- const ok=await send('/api/play',{action:o.action,t});pending=false;pick=null;if(!ok)place();run();bar()}
+ // If the answer gets lost, ask again: the number of cards played keeps one card from being played twice.
+ let ok=false;for(let i=0;i<5&&!ok&&T&&T.moves.length==t;i++)try{await call('/api/play',{action:o.action,t},5000);ok=true}catch(e){if(e.known){if(!i)toast(cap(e.message));break}toast('Reconnecting...',2500);await wait(400);await poll()}
+ pending=false;pick=null;if(!T)return;if(!ok&&T.moves.length==t)place();run();bar()}
 const T0=$('touch'),pos=e=>{const b=$('app').getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
 function under(x){const f=G.fan||[];if(!f.length)return null;const i=Math.round((x-W/2)/G.step+(f.length-1)/2+(G.step<60?.32*(1-G.step/90):0));return f[Math.max(0,Math.min(f.length-1,i))]}
 T0.addEventListener('pointerdown',e=>{if(rev||!T)return;wake();const[x,y]=pos(e),c=under(x);if(c==null||y<G.hy-66*G.hs-(pick!=null?40:0))return;const f=fan(G.fan),edge=f[c];if(Math.abs(x-edge.x)>60)return choose(null);T0.setPointerCapture?.(e.pointerId);drag={c,y0:y,x0:x,again:pick==c,lift:false,slid:false};choose(c)});
@@ -284,6 +306,7 @@ let digits='',models=null;
 const SHEETS={
  menu(){const tip=!standalone()&&/iPhone|iPad/.test(navigator.userAgent);return`<h2>${T?`Deal ${T.deal}`:'Settings'}</h2>${T?`<p class="mute">${T.target?`Match to ${T.target}`:'One deal'}</p>`:''}<div style="margin-top:12px">
  ${sw('sound',sound,'Sound')}
+ ${sw('hints',hints,'Suggestions','What the AI would play with your cards')}
  ${T&&T.history.length?`<button class="opt" data-a="deals"><span>Look back at a deal</span><span>${T.history.length}</span></button>`:''}
  <button class="opt" data-a="name"><span>Your name</span><span>${esc(room.names[room.you])}</span></button>
  ${sw('dev',room.dev,'Dev mode',room.unlocked?'':'Needs the 4-digit code')}</div>
@@ -309,7 +332,7 @@ const SHEETS={
  player:()=>`<h2>${who2(models)}</h2><div style="margin-top:12px">${room.players.map(p=>`<button class="opt" data-a="setmodel" data-v="${esc(p.id)}"><span>${esc(p.label)}</span><span>${room.models[models]==p.id?'&#10003;':''}</span></button>`).join('')}</div>`};
 const who2=s=>['You','After you','Your partner','Before you'][s];
 function devInfo(){if(!T)return`<div style="margin-top:14px">${sw('best',room.best_move,'AI always plays its likeliest move','Off: it mixes its moves, as in training')}</div>`;
- return`<div style="margin-top:14px">${T.models.map((m,s)=>m?`<div class="opt"><span>${esc(T.seats[s].name)}</span><span>${esc(m)}</span></div>`:'').join('')}${T.aids?'<button class="opt" data-a="gone"><span>Cards played</span><span>'+shown+'</span></button>':''}</div><p class="mute" style="font-size:14px;margin-top:10px">${T.aids?'You play alone with the AI, so all hands are open and you see what the model would play.':'Open hands and advice are off, because other people are at the table. After a deal, look back to see what the model thought.'}</p>`}
+ return`<div style="margin-top:14px">${T.models.map((m,s)=>m?`<div class="opt"><span>${esc(T.seats[s].name)}</span><span>${esc(m)}</span></div>`:'').join('')}${T.aids?'<button class="opt" data-a="gone"><span>Cards played</span><span>'+shown+'</span></button>':''}</div><p class="mute" style="font-size:14px;margin-top:10px">${T.aids?'You play alone with the AI, so all hands are open.':'All hands stay hidden, because other people are at the table. After a deal, look back to see what the model thought.'}</p>`}
 
 // --- lobby -----------------------------------------------------------------
 const local=()=>/^(127\.|localhost|\[::1)/.test(location.host);
@@ -337,6 +360,7 @@ let sure=false;
 const DO={
  close:closeSheet,menu:()=>{sure=false;openSheet('menu')},result:()=>openSheet('result'),deals:()=>openSheet('deals'),name:()=>openSheet('name'),gone:()=>openSheet('gone'),flag:()=>openSheet('flag'),
  sound(){sound=!sound;store.set('sound',sound?'1':'0');refresh();if(sound)FX.lay()},
+ hints(){hints=!hints;store.set('hints',hints?'1':'0');refresh();bar()},
  speed(v){store.set('speed',v);refresh()},
  async dev(){if(room.dev||room.unlocked){const on=!room.dev;await send('/api/dev',{on});refresh();if(T){build();if(!moving)place(200);bar()}else drawLobby();toast(on?'Dev mode on':'Dev mode off')}else{digits='';openSheet('pad')}},
  next:()=>send('/api/next'),again:()=>send('/api/start'),end:async()=>{await send('/api/end');closeSheet()},
