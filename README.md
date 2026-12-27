@@ -12,6 +12,30 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## Play
+
+```
+python scripts/play.py                          # newest checkpoint of every run in runs/
+python scripts/play.py --model wandb:RUN_ID     # a checkpoint uploaded to W&B
+python scripts/play.py --lan                    # others join from their own phone or laptop
+```
+
+The game opens in the browser. Each of the other three seats is a person or a computer player, so one to four people can play. Every person gets their own link, which shows only that seat's cards. Without `--lan` nothing outside this computer can reach the game. With it, use a network you trust, because the connection is not encrypted.
+
+After each deal, "Review" opens it with all hands visible. If a trained model is at the table, it shows the chance the model gave to each move, and what it would have played in the seats of the people, knowing only what they knew. Finished deals are saved in `runs/games`.
+
+`RUN_ID` is the last part of the run's address in W&B. If W&B looks in the wrong account, give the full name: `wandb:ENTITY/scopai/checkpoint-RUN_ID:latest`. Checkpoints are Python pickles, which can run code when opened, so load only your own.
+
+## Test trained models
+
+```
+python scripts/analyse.py runs/main1 runs/main2 careful     # everyone against everyone
+python scripts/analyse.py --history wandb:RUN_ID            # did a run keep improving?
+python scripts/analyse.py --history wandb:RUN_ID --wandb    # the same, drawn in W&B
+```
+
+`--history` plays the last checkpoint against up to `--count` earlier ones. If "last v this" is still clearly above zero for recent checkpoints, the run was still improving, even when the scores against the simple players are flat.
+
 ## Rules implemented
 
 - Four players, seats 0 and 2 against 1 and 3. Ten cards each, empty table.
@@ -35,7 +59,14 @@ pytest
 | `src/scopai/evaluate.py` | Plays any mix of players, each deal twice with teams swapped |
 | `src/scopai/endgame.py` | Exact solver for the last two tricks |
 | `src/scopai/ppo.py` | Network and PPO self-play |
-| `scripts/replay.py` | Writes a page to step through games move by move |
+| `src/scopai/models.py` | Loads a player from a name, a checkpoint or W&B |
+| `src/scopai/stats.py` | What happens in the games: scopas, aces, openings, matches |
+| `src/scopai/replay.py`, `replay.html` | Page to step through games move by move |
+| `src/scopai/table.py` | One match with people and computer players |
+| `src/scopai/server.py`, `table.html` | The same match in the browser |
+| `scripts/play.py` | Starts a game in the browser |
+| `scripts/analyse.py` | Plays trained models against each other and reports how they play |
+| `scripts/replay.py` | Writes a replay page for chosen players |
 | `scripts/train.py` | Trains on the full game, saves checkpoints |
 | `scripts/pod.sh` | Complete training job for a rented pod |
 | `tests/reference.py` | Second, independent engine used to check the first |
@@ -81,7 +112,7 @@ wandb login
 python scripts/train.py --out runs/first --wandb
 ```
 
-Without `--wandb` the same numbers are only printed. On a machine without internet, set `WANDB_MODE=offline` and later run `wandb sync` on the folder it names.
+Without `--wandb` only the main numbers are printed. On a machine without internet, set `WANDB_MODE=offline` and later run `wandb sync` on the folder it names.
 
 | Measure | Meaning |
 |---|---|
@@ -93,6 +124,29 @@ Without `--wandb` the same numbers are only printed. On a machine without intern
 | `speed/deals_per_second` | Training speed, without evaluation time. The first value includes compiling. |
 
 Every checkpoint is also uploaded to Weights & Biases, so it survives the rented machine. Use `--no-upload` to keep checkpoints local.
+
+### How it plays
+
+Every evaluation also logs what happens in the games. `games/` is the model against itself, `vs_greedy/` and `vs_careful/` are its games against those pairs.
+
+| In W&B | Meaning |
+|---|---|
+| `games/scopas_per_deal`, `games/scopas_per_match` | Scopas of both teams together. A match goes to 21. |
+| `games/deals_per_match`, `games/points_per_deal` | Match length, and points of both teams together. |
+| `games/leader_edge` | Points per deal that the team playing first gains (negative: loses). |
+| `games/opening_from_pair_share` | When the first card is not an ace, how often its player holds another of that rank. |
+| `games/opening_ace_share` | How often the deal opens with an ace. |
+| `games/ace_wasted_share`, `ace_cards_taken`, `ace_round` | Aces played on an empty table, cards taken per ace, and round (1-10) in which aces are played. |
+| `games/open_tables_per_deal` | Tables left with a total of 2 to 10, which one card can sweep. |
+| `games/open_table_punished_share` | How often the next player then makes scopa. |
+| `games/sum_capture_share`, `cards_per_capture` | Captures of several cards, and cards won per capture, the played card included. |
+| `games/settebello_round` | Round in which the settebello is captured. |
+| `vs_*/match_win_rate` | Share of matches won, counted over `vs_*/matches` matches. Expect one or two percentage points of noise. |
+| `vs_*/scopas_made`, `scopas_conceded` | Scopas per deal, for and against. |
+| `vs_*/edge_*` | Where the lead comes from: points per deal gained on scopas, cards, denari, settebello, primiera and napola. |
+| `samples/games` | Four sample games to step through, with the chance of each move. The cards are the same at every checkpoint. |
+
+Runs trained before these numbers existed can get them with `scripts/analyse.py --history wandb:RUN_ID --wandb`, which writes to a separate run.
 
 ### Limited budget and resuming
 
