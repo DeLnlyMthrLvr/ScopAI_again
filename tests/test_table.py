@@ -11,7 +11,7 @@ import pytest
 from scopai import engine, replay
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
-from scopai.server import ABANDONED_AFTER, AWAY_AFTER, Room, saved_codes, serve
+from scopai.server import ABANDONED_AFTER, AWAY_AFTER, MAX_TABLES, House, saved_codes, serve
 from scopai.table import Seat, Table
 
 
@@ -74,6 +74,34 @@ def test_full_match_with_any_number_of_people(net, tmp_path, people):
         assert np.asarray(engine.points(state).total).tolist() == d["total"]
         total += d["total"]
     assert total.tolist() == table.score == saved["deals"][-1]["score"]
+
+
+def play_at_random(seed):
+    """Four people who choose at random, up to the first choice in the last round."""
+    rng = random.Random(seed)
+    table = Table([Seat(f"P{i}") for i in range(4)], seed, target=None)
+    while not table.deal_over:
+        options = table.view(table.turn)["options"]
+        if len(table.moves) >= 36:
+            break
+        table.play(table.turn, rng.choice(options)["action"], len(table.moves))
+    return table
+
+
+def test_last_cards_play_themselves():
+    table = play_at_random(0)
+    assert table.deal_over
+    assert [bool(m.get("auto")) for m in table.moves] == [False] * 36 + [True] * 4
+
+
+def test_last_card_that_can_capture_in_several_ways_is_chosen():
+    table = play_at_random(147)
+    seat, t = table.turn, len(table.moves)
+    options = table.view(seat)["options"]
+    assert t >= 36 and len(options) > 1 and len({o["card"] for o in options}) == 1
+    table.play(seat, options[-1]["action"], t)
+    assert not table.moves[t].get("auto") and table.moves[t]["takes"] == options[-1]["takes"]
+    assert table.deal_over and all(m["auto"] for m in table.moves[t + 1 :])
 
 
 def test_refuses_wrong_moves(net):
@@ -169,13 +197,20 @@ class Phone:
 
 
 @pytest.fixture
-def room(tmp_path):
-    room = Room(games=tmp_path, match="KXRT", code="0042")
-    room.server = serve(room, port=0)
-    threading.Thread(target=room.server.serve_forever, daemon=True).start()
-    yield room
-    room.server.shutdown()
-    room.server.server_close()
+def house(tmp_path):
+    house = House(games=tmp_path, code="0042", secret="s" * 32)
+    house.server = serve(house, port=0)
+    threading.Thread(target=house.server.serve_forever, daemon=True).start()
+    yield house
+    house.server.shutdown()
+    house.server.server_close()
+
+
+@pytest.fixture
+def room(house):
+    room = house._open("KXRT")
+    room.server = house.server
+    return room
 
 
 def test_joining_with_the_match_code(room):
@@ -187,7 +222,7 @@ def test_joining_with_the_match_code(room):
     state = a("state")
     assert state["names"] == ["Anna", "AI", "Bruno", "AI"]  # the second one is the partner
     assert state["you"] == 0 and b("state")["you"] == 2 and a.key != b.key
-    assert b.key not in json.dumps(state) and a.key not in json.dumps(state) and room.dev_lock.code not in json.dumps(state)
+    assert b.key not in json.dumps(state) and a.key not in json.dumps(state) and room.shared.code not in json.dumps(state)
     assert stranger.refused("join", code="KXRT", name="anna") == 400  # she is here
     assert b.refused("name", name="ANNA") == 400
     b("sit", seat=1)
@@ -223,7 +258,7 @@ def test_same_phone_can_ask_again(room):
     a = Phone(room.server)
     first = a("join", code="KXRT", name="Anna", phone="abc")  # imagine that this answer got lost
     again = a("join", code="KXRT", name="Anna", phone="abc")
-    assert again["you"] == first["you"] and again["key"] != first["key"]
+    assert again["you"] == first["you"] and again["key"] == first["key"]
     assert a.refused("join", code="KXRT", name="Anna", phone="other") == 400
     assert a.refused("join", code="KXRT", name="Anna") == 400
     assert sum(first["people"]) == sum(again["people"]) == 1
@@ -231,10 +266,10 @@ def test_same_phone_can_ask_again(room):
 
 def test_connection_log_has_no_secrets(room, tmp_path):
     a = Phone(room.server, "Anna")
-    room.log_file = tmp_path / "game.log"
+    room.shared.log_file = tmp_path / "game.log"
     a("state", notes=["/api/state no answer\nfake line"])
     a("start")
-    text = room.log_file.read_text()
+    text = room.shared.log_file.read_text()
     assert "no answer fake line" in text and "new match" in text
     assert a.key not in text and "KXRT" not in text and "0042" not in text
 
@@ -295,18 +330,18 @@ def test_dev_mode_needs_the_code(room):
     a("dev", on=True)
 
 
-def test_codes_cannot_be_guessed(room):
+def test_codes_cannot_be_guessed(house, room):
     guest = Phone(room.server, "Guest")
     for i in range(5):
         assert guest.refused("dev", on=True, code=f"{i + 1000}") == 400
     assert guest.refused("dev", on=True, code="0042") == 400  # even the right one has to wait
-    room.dev_lock.until = 0
+    room.shared.dev_lock.until = 0
     guest("dev", on=True, code="0042")
     stranger = Phone(room.server)
     for i in range(8):
         assert stranger.refused("join", code=f"{i + 1000}", name="X") == 400
     assert stranger.refused("join", code="KXRT", name="X") == 400
-    room.match_lock.until = 0
+    house.join_lock.until = 0
     Phone(room.server, "X")
 
 
@@ -314,7 +349,64 @@ def test_codes_stay_the_same(tmp_path):
     path = tmp_path / "runs" / "table.json"
     first = saved_codes(path)
     assert saved_codes(path) == first and path.stat().st_mode & 0o077 == 0
-    new = saved_codes(path, renew_match=True)
-    assert new["match"] != first["match"] and new["code"] == first["code"]
-    path.write_text(json.dumps({"keys": ["a"] * 4, "code": "1234"}))  # written by an older version
-    assert saved_codes(path)["code"] == "1234" and len(saved_codes(path)["match"]) == 4
+    path.write_text(json.dumps({"match": "KXRT", "code": "1234"}))  # written by an older version
+    assert saved_codes(path)["code"] == "1234" and len(saved_codes(path)["secret"]) == 32
+
+
+def test_every_phone_can_open_its_own_table(house):
+    a, b, c = (Phone(house.server) for _ in range(3))
+    mine = {}
+    for phone, mark in ((a, "phone-a"), (b, "phone-b")):
+        mine[mark] = phone("new", name="Anna", phone=mark)  # the same name is fine at different tables
+        phone.key = mine[mark]["key"]
+        assert mine[mark]["you"] == 0
+        phone("start")
+    codes = [m["code"] for m in mine.values()]
+    assert len(set(codes)) == 2 and set(house.rooms) == set(codes)
+    assert a("state")["table"]["dealt"] != b("state")["table"]["dealt"]
+    assert codes[1] not in json.dumps(a("state"))  # one table knows nothing of another
+    c.key = c("join", code=codes[0], name="Carla", phone="phone-c")["key"]
+    assert a("state")["names"][2] == "Carla" and b("state")["names"][2] == "AI"
+    a("end")
+    assert b("state")["table"]
+    # Opening another table leaves the old one, which disappears once it is empty.
+    b.key = b("new", name="Bruno", phone="phone-b")["key"]
+    assert codes[1] not in house.rooms and len(house.rooms) == 2
+    b("leave")
+    assert set(house.rooms) == {codes[0]}
+
+
+def test_tables_come_back_after_a_restart(house, tmp_path):
+    a = Phone(house.server)
+    old = a("new", name="Anna", phone="phone-a")
+    later = House(games=tmp_path, code="0042", secret=house.secret)
+    with pytest.raises(ValueError):
+        later.join(old["code"], "Anna")  # nobody can open a table with a code of choice
+    with pytest.raises(ValueError):
+        later.join("KXRT", "Anna", ticket=old["ticket"])
+    b = later.join(old["code"], "Bruno", 2, "phone-b", house.ticket(old["code"]))
+    a = later.join(old["code"], "Anna", 0, "phone-a", old["ticket"])
+    assert a["code"] == b["code"] == old["code"] and a["you"] == 0 and b["you"] == 2
+    assert a["names"] == ["Anna", "AI", "Bruno", "AI"]
+
+
+def test_forgotten_tables_are_cleared(house):
+    for i in range(MAX_TABLES):
+        house.new(f"P{i}")
+    with pytest.raises(ValueError):
+        house.new("one more")
+    first = next(iter(house.rooms.values()))
+    first.people[0].seen -= 60
+    house.new("one more")
+    assert first.code not in house.rooms and len(house.rooms) == MAX_TABLES
+
+
+def test_dev_code_is_asked_once_per_phone(house):
+    a, mark = Phone(house.server), "0123456789abcdef"
+    a.key = a("new", name="Anna", phone=mark)["key"]
+    a("dev", on=True, code="0042")
+    a.key = a("new", name="Anna", phone=mark)["key"]
+    state = a("state")
+    assert state["unlocked"] and not state["dev"]
+    b = Phone(house.server)
+    assert not b("new", name="Bruno", phone="another-phone-00")["unlocked"]

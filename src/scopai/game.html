@@ -32,7 +32,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .f .q{position:absolute;right:-11px;bottom:-11px;font-size:75px;line-height:1;opacity:.96}.f.r b{color:var(--red)}.f.d b{color:var(--coin)}.f.d{background:#fff2d3}
 .f.sette{background:linear-gradient(150deg,#ffe9b0,#f7bf52)}.f.sette b,.f.sette .s3{color:#8a4b00;fill:#8a4b00}
 .b{transform:rotateY(180deg);background:#a83232;border:5px solid var(--paper)}.b:after{content:"";position:absolute;inset:3px;border-radius:4px;background:repeating-conic-gradient(from 45deg,#c04a42 0 25%,#8f2629 0 50%) 0 0/11px 11px}
-.glow .f{box-shadow:0 0 0 4px var(--g,var(--us)),0 6px 16px #0006}.dim .f{filter:brightness(.62)}
+.glow .f{box-shadow:0 0 0 4px var(--g,var(--us)),0 6px 16px #0006}.f{transition:filter .25s}#stage:not(.myturn) .mine .f{filter:brightness(.6)}
 .mini .f b{font-size:63px;left:8px;top:0}.mini .f .p{font-size:48px;top:70px;left:8px}.mini .f .q{display:none}
 
 #stage{position:absolute;inset:0}
@@ -42,6 +42,9 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .plate b{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--us);font-variant-numeric:tabular-nums}.plate.t b{color:var(--them)}
 .plate small{font-size:13px;line-height:1.25;color:var(--mute);display:block}.brooms{display:flex;gap:3px;height:9px;margin-top:3px}.t .brooms{justify-content:flex-end}.brooms i{width:13px;height:8px;border-radius:2px;background:var(--us)}.t .brooms i{background:var(--them)}
 .plate.hit b{animation:hit .4s var(--ease)}@keyframes hit{40%{transform:scale(1.35)}}
+
+/* your turn */
+#light{position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(to top,#ffb45480,#ffb45400);opacity:0;transition:opacity .25s;pointer-events:none}.myturn #light{opacity:1;animation:light 1.4s ease-in-out 15s infinite}@keyframes light{50%{opacity:.45}}
 
 /* seats */
 .seat{position:absolute;width:92px;margin-left:-46px;text-align:center;z-index:2;transition:opacity .3s}
@@ -68,6 +71,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .stack{display:grid;gap:10px;margin-top:16px}.pair{display:flex;gap:10px}.pair>*{flex:1}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;width:100%;text-align:left;font-size:17px;border-bottom:1px solid var(--line)}.opt:last-child{border:0}.opt span:last-child{color:var(--mute)}
 .sw{width:52px;height:32px;border-radius:16px;background:#3a465b;position:relative;flex:none;transition:.2s}.sw:after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:.2s var(--ease)}[aria-checked=true] .sw{background:var(--ok)}[aria-checked=true] .sw:after{left:23px}
+.tight{margin-top:6px}.tight .opt{min-height:48px}.tight .seg{flex:0 1 230px}.tight .seg button{height:32px;font-size:14px}#sheet .pair .btn{padding:0 8px}
 .seg{display:flex;background:var(--ink);border-radius:16px;padding:4px}.seg button{flex:1;height:42px;border-radius:12px;font-weight:650;color:var(--mute)}.seg button[aria-pressed=true]{background:#36435a;color:var(--text)}
 .field{width:100%;height:52px;border-radius:16px;background:var(--ink);padding:0 16px;font-size:18px;-webkit-user-select:text;user-select:text}.field::placeholder{color:#7f8a9c}
 .sum{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}.sum td{padding:6px 0;border-bottom:1px solid var(--line);font-size:17px}.sum td:nth-child(n+2){width:27%;text-align:right;font-weight:750;font-size:21px}.sum td small{color:var(--mute);font-weight:500;font-size:14px;margin-right:9px}.sum .u{color:var(--us)}.sum .h{color:var(--them)}.sum .z{color:#5f6b7e}
@@ -79,13 +83,13 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 /* lobby */
 #invite{display:flex;align-items:center;gap:12px;height:52px;margin-top:14px;padding:0 8px 0 18px;border-radius:26px;background:var(--raise);width:100%;flex:none}#invite span{color:var(--mute);font-size:15px}#invite b{font-size:25px;letter-spacing:.12em;font-weight:750;flex:1;text-align:left}#invite i{font-style:normal;font-weight:650;font-size:15px;background:var(--text);color:#10151f;border-radius:18px;height:36px;line-height:36px;padding:0 16px}
 .hero{flex:1;position:relative;min-height:0;max-height:330px;margin:auto 0}.felt{position:absolute;left:50%;top:50%;width:min(38vw,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
-#join{display:grid;gap:14px}#join label{display:grid;gap:6px;font-size:15px;color:var(--mute);font-weight:600}#join .field{color:var(--text);background:var(--raise)}#join .code{text-transform:uppercase;font-size:30px;font-weight:750;letter-spacing:.35em;height:64px}#join p{min-height:22px;color:var(--us);font-weight:600;font-size:15px}
+#join{display:grid;gap:14px}#join label{display:grid;gap:6px;font-size:15px;color:var(--mute);font-weight:600}#join .field{color:var(--text);background:var(--raise)}#join .code{text-transform:uppercase;font-size:22px;font-weight:750;letter-spacing:.2em}#join .code::placeholder{text-transform:none;font-weight:500;font-size:18px;letter-spacing:0}#join .pair>.btn{flex:0 0 112px}#join .mute{font-size:15px;font-weight:600;margin:4px 0 6px}#je{min-height:40px;color:var(--us);font-weight:600;font-size:15px}
 #lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);display:flex;flex-direction:column;z-index:20}
 #lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
 #round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:124px;margin-left:-62px;transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
-@media(max-height:620px){#round{min-height:0}.felt{display:none}#invite{height:44px;margin-top:8px}#round .av{width:50px;height:50px;font-size:22px}#round .av svg{width:30px;height:30px}#round .nm{margin-top:4px}.flip{height:32px;margin-top:5px}#lobby h1{font-size:34px}
+@media(max-height:620px){.tight .opt{min-height:42px}.tight .seg button{height:28px}#round{min-height:0}.felt{display:none}#invite{height:44px;margin-top:8px}#round .av{width:50px;height:50px;font-size:22px}#round .av svg{width:30px;height:30px}#round .nm{margin-top:4px}.flip{height:32px;margin-top:5px}#lobby h1{font-size:34px}
 #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}#sheet:before{margin-bottom:8px}#sheet h2{font-size:24px}.sum{margin-top:2px}.sum td{padding:2px 0;font-size:16px}.final{font-size:40px;margin-top:6px}.stack{gap:8px;margin-top:10px}#sheet .btn{height:46px}.pad button{height:54px}.pad{margin-top:10px;gap:8px}.dots{margin-top:12px}}
 #turnme{display:none;position:absolute;inset:0;z-index:99;background:var(--night);place-items:center;text-align:center;font-size:20px;font-weight:650}
 @media(orientation:landscape) and (max-height:480px){#turnme{display:grid}}
@@ -95,6 +99,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 @media(prefers-reduced-motion:reduce){.sum tr,#sweep.on,.dots.no{animation:none}#shout.on{animation-name:fade}@keyframes fade{20%,80%{opacity:1}}}
 </style></head><body><div id="app">
 <div id="stage" hidden>
+ <div id="light"></div>
  <div id="plates"><div class="plate u" id="pu"><b>0</b><div><small></small><div class="brooms"></div></div></div><button class="round" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button><div class="plate t" id="pt"><b>0</b><div><small></small><div class="brooms"></div></div></div></div>
  <div id="seats"></div><p id="say" aria-live="polite"></p><div id="cards"></div>
  <div id="touch" role="group" aria-label="Your cards"></div><div id="bar"></div><div id="sweep"></div><div id="shout"></div>
@@ -103,7 +108,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 <div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div><div id="toast" role="status"></div><div id="turnme"><p>Turn your phone upright</p></div>
 </div>
 <script>{
-const $=i=>document.getElementById(i),param=new URLSearchParams(location.search).get('code')||'';
+const $=i=>document.getElementById(i),start=(new URLSearchParams(location.search).get('code')||'').slice(0,4).toUpperCase();let param=start;
 const PATH=['<path d="M12 21C5 15.4 2 11.7 2 7.9 2 5 4.2 3 6.9 3 9 3 10.9 4.2 12 6.3 13.1 4.2 15 3 17.1 3 19.8 3 22 5 22 7.9c0 3.8-3 7.5-10 13.1Z"/>','<path d="M12 2c4 5 9.2 8 9.2 12.3 0 2.7-2 4.4-4.3 4.4-1.5 0-2.8-.7-3.6-1.9.2 2.2.8 3.8 2 5.2H8.700c1.200-1.400 1.800-3 2-5.200-.8 1.200-2.100 1.900-3.600 1.900-2.300 0-4.300-1.700-4.300-4.400C2.800 10 8 7 12 2Z"/>','<path d="M12 2.200a4.700 4.700 0 0 1 3.900 7.300 4.700 4.700 0 1 1-2.700 7.400c.2 2.100.9 3.700 2.100 5.100H8.700c1.200-1.400 1.900-3 2.100-5.100a4.700 4.700 0 1 1-2.700-7.400A4.700 4.700 0 0 1 12 2.200Z"/>','<path d="M12 1.500 20.600 12 12 22.500 3.400 12Z"/>'];
 const suit=(s,k='')=>`<svg class="s s${s} ${k}" viewBox="0 0 24 24" aria-hidden="true">${PATH[s]}</svg>`;
 const F={1:'A',8:'J',9:'Q',10:'K'},FULL={1:'ace',8:'jack',9:'queen',10:'king'},SUIT=['hearts','spades','clubs','diamonds'];
@@ -128,7 +133,7 @@ const speed=()=>+store.get('speed','1');
 let key=store.get('key',''),joining=false;
 const phone=store.get('phone','')||[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');store.set('phone',phone);
 // Joining again from the same phone is harmless, so a lost answer is simply asked again.
-async function join(body){for(let i=0;;i++)try{return await call('/api/join',{...body,phone})}catch(e){if(e.known||i==2)throw e}}
+async function join(body){for(let i=0;;i++)try{return await call(body.code?'/api/join':'/api/new',{...body,phone})}catch(e){if(e.known||i==2)throw e}}
 // A tunnel or a phone can lose a request without any error, so none waits for ever.
 let notes=[];const note=m=>{if(notes.length<8)notes.push(String(m).slice(0,200))};
 addEventListener('error',e=>note(`error ${e.message} line ${e.lineno}`));addEventListener('unhandledrejection',e=>note(`error ${e.reason?.message||e.reason}`));
@@ -139,7 +144,7 @@ async function call(path,body={},ms=path=='/api/state'?5000:path=='/api/start'||
  try{[r,text]=await ask(path,JSON.stringify({key,...body,...(told.length?{notes:told}:{})}),ms)}catch(e){notes=told;note(`${path} ${e.message}`);throw e}
  let data;try{data=JSON.parse(text)}catch{throw new Error('The game is not answering')}
  if(!r.ok)throw Object.assign(new Error(data.error||'Something went wrong'),{known:true,code:r.status});
- if(data.key){key=data.key;store.set('key',key);delete data.key;return enter(data)}
+ if(data.key){key=data.key;store.set('key',key);store.set('ticket',data.ticket);delete data.key;delete data.ticket;return enter(data)}
  if(path!='/api/review'&&path!='/api/leave')try{take(data,JSON.stringify(data))}catch(e){note(`error in take ${e.message}`);raw=id='';moving=running=false}
  return data}
 const cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -148,18 +153,20 @@ let tt=0;function toast(m,ms=2600){$('toast').innerHTML=m;$('toast').classList.a
 let asked=0;
 async function poll(){clearTimeout(timer);if(joining)return;asked=Date.now();try{if(!key)throw Object.assign(new Error(),{known:true,code:403});await call('/api/state');if(lost>1)toast('Back online');lost=0}
  catch(e){if(joining)return;if(e.known&&e.code==403)return out();lost++;if(lost==2)toast('Reconnecting...',9e6)}
- clearTimeout(timer);timer=setTimeout(poll,document.hidden?4000:T?700:1200)}
+ clearTimeout(timer);timer=setTimeout(poll,document.hidden?4000:T?T.thinking!=null?400:700:1200)}
 // This phone has no seat (any more). After a restart of the game it sits down again by itself.
 async function out(){const had=key,code=store.get('code',''),name=store.get('name','');key='';store.set('key','');
- if(had&&code&&name&&(!param||param==code))try{return await join({code,name,seat:room?.you})}catch(e){return joinPage(e.known?cap(e.message):'')}
+ if(had&&code&&name&&(!param||param==code))try{return await join({code,name,seat:room?.you??+store.get('seat','0'),ticket:store.get('ticket','')})}catch(e){return joinPage(e.known?cap(e.message)+'.':'')}
  joinPage()}
-function enter(data){joining=false;raw='';history.replaceState(null,'','/?code='+data.code);store.set('code',data.code);store.set('name',data.names[data.you]);closeSheet();take(data,JSON.stringify(data));timer=setTimeout(poll,700)}
+function enter(data){joining=false;raw=param='';history.replaceState(null,'','/?code='+data.code);store.set('code',data.code);store.set('seat',data.you);store.set('name',data.names[data.you]);closeSheet();take(data,JSON.stringify(data));timer=setTimeout(poll,700)}
 function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T=rev=null;raw=id='';mode='';$('stage').hidden=true;const l=$('lobby');l.hidden=false;l.dataset.h='';
  const art=[36,12,29].map((c,i)=>`<div class="card" style="left:50%;top:50%;transform:rotate(${(i-1)*13}deg) translate(${(i-1)*24}px,${Math.abs(i-1)*7}px) scale(.6)">${face(c)}</div>`).join('');
- l.innerHTML=`<header><h1>Scopone</h1></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label>Match code<input class="field code" id="jc" maxlength="4" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="next" value="${esc((param||store.get('code','')).slice(0,4).toUpperCase())}"></label><label>Your name<input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></label><p id="je" role="alert">${esc(error)}</p><button class="btn go wide">Join the table</button></form>`;
- $('join').onsubmit=async e=>{e.preventDefault();wake();const code=$('jc').value.trim().toUpperCase(),name=$('jn').value.trim();
-  if(code.length<4){$('jc').focus();return $('je').textContent='The match code has 4 letters.'}if(!name){$('jn').focus();return $('je').textContent='Write your name first.'}
-  const b=e.target.querySelector('button');b.disabled=true;document.activeElement?.blur();try{await join({code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';b.disabled=false}}}}
+ const own=`<button type="button" class="btn wide ${param?'':'go'}" id="jnew">New table</button>`,friend=`<div><p class="mute">${param?'Join your friend':'Or join a friend'}</p><div class="pair"><input class="field code" id="jc" maxlength="4" placeholder="Code" aria-label="Match code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(param)}"><button type="button" class="btn ${param?'go':''}" id="jgo">Join</button></div></div>`;
+ l.innerHTML=`<header><h1>Scopone</h1></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label>Your name<input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></label>${param?friend+own:own+friend}<p id="je" role="alert">${esc(error)}</p><button hidden></button></form>`;
+ const go=async mine=>{wake();const code=$('jc').value.trim().toUpperCase(),name=$('jn').value.trim(),say=(i,m)=>{$(i).focus();$('je').textContent=m};
+  if(!name)return say('jn','Write your name first.');if(!mine&&code.length<4)return say('jc','The match code has 4 letters.');
+  const bs=[$('jnew'),$('jgo')];bs.forEach(b=>b.disabled=true);document.activeElement?.blur();try{await join(mine?{name}:{code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';bs.forEach(b=>b.disabled=false)}}};
+ $('jnew').onclick=()=>go(true);$('jgo').onclick=()=>go(false);$('join').onsubmit=e=>{e.preventDefault();go(!$('jc').value.trim())}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockd=null;poll()}});
 for(const x of['online','pageshow'])addEventListener(x,()=>{if(room)poll()});
 setInterval(()=>{if(!joining&&!document.hidden&&Date.now()-asked>9000)poll()},3000);
@@ -201,7 +208,7 @@ function place(ms=340){ // puts every card where it belongs after n() moves
  measure();const k=n(),tb=spots(table(k)),seen=new Set();
  const go=(c,p,z,cls='')=>{seen.add(c);const d=el[c];time(d,ms);d.className='card '+cls;put(d,p.x,p.y,p.s,p.rot,z)};
  for(const c in tb)go(+c,tb[c],3+ +c%5,'');
- const me=fan(hand(room.you,k));for(const c in me)go(+c,me[c],me[c].z,rev?'':'');
+ const me=fan(hand(room.you,k));for(const c in me)go(+c,me[c],me[c].z,rev?'':'mine');
  for(const r of[1,2,3]){const s=(room.you+r)%4,h=hand(s,k);if(h)h.forEach((c,i)=>{const w=10,x=G.seat[r].x+(i-(h.length-1)/2)*w;go(c,{x:r==2?x:r==1?Math.min(x,x+W-8-(G.seat[r].x+(h.length-1)/2*w+14)):Math.max(x,x+8-(G.seat[r].x-(h.length-1)/2*w-14)),y:G.seat[r].y+98,s:.34,rot:0},4+i,'mini')})}
  for(let c=0;c<40;c++)if(!seen.has(c)){const d=el[c];time(d,ms);d.className='card';d.style.opacity=0;d.style.zIndex=1}
  marks();plates();seats();touch()}
@@ -218,7 +225,7 @@ function seats(){if(!T)return;const k=n(),turn=k<40&&!moving?(rev?rev.d.moves[k]
 function who(s){return s==room.you?'You':esc(T.seats[s].name)}
 function tell(m){const c=rev?m.move[0]:m.card,t=rev?m.move[1]:m.takes,W=who(m.seat),p=m.seat==room.you?'':'s';return rk(c)==1?(t.length?`${W} take${p} everything with ${nm(c)}`:`${W} keep${p} ${nm(c)}`):t.length?`${W} take${p} ${list(t)} with ${nm(c)}`:`${W} lay${p} ${nm(c)}`}
 
-async function dealOut(){const mineNow=id;setTimeout(()=>{if(id==mineNow&&moving&&!running&&!shown){moving=false;place(0);bar();run()}},6000);moving=true;measure();$('say').textContent='';$('bar').innerHTML='';el.forEach((d,c)=>{time(d,0);d.className='card down';put(d,W/2,(G.t0+G.t1)/2,.8,0,1,0)});plates();seats();await wait(40);
+async function dealOut(){const mineNow=id;setTimeout(()=>{if(id==mineNow&&moving&&!running&&!shown){moving=false;place(0);bar();run()}},6000);moving=true;measure();$('say').textContent='';bar();el.forEach((d,c)=>{time(d,0);d.className='card down';put(d,W/2,(G.t0+G.t1)/2,.8,0,1,0)});plates();seats();await wait(40);
  const me=hand(room.you,0),f=fan(me),fast=document.hidden?0:1;
  me.forEach((c,i)=>setTimeout(()=>{time(el[c],420);el[c].style.opacity=1;put(el[c],f[c].x,f[c].y,f[c].s,f[c].rot,f[c].z)},i*45*fast));for(let i=0;i<10;i++)FX.deal(i);
  await wait(620*fast);me.forEach((c,i)=>setTimeout(()=>el[c].classList.remove('down'),i*30*fast));await wait(480*fast);
@@ -229,8 +236,8 @@ async function run(){try{await show1()}catch(e){note(`error in run ${e.message}`
 async function show1(){ // shows the moves that this phone has not shown yet, one by one
  if(running||moving||rev||!T)return;running=true;const mineNow=id;
  while(T&&id==mineNow&&!rev&&shown<T.moves.length){const m=T.moves[shown];moving=true;seats();
-  const hurry=document.hidden||T.moves.length-shown>7,q=hurry?0:speed();
-  if(m.seat!=room.you&&q)await wait(260*q+(T.seats[m.seat].computer?260*q:0));if(id!=mineNow)break;await show(m,q);if(id!=mineNow)break;shown++;moving=false;place(300*q)}
+  const hurry=document.hidden||T.moves.length-shown>8,q=hurry?0:speed();
+  if((m.seat!=room.you||m.auto)&&q)await wait(260*q+(T.seats[m.seat].computer||m.auto?260*q:0));if(id!=mineNow)break;await show(m,q);if(id!=mineNow)break;shown++;moving=false;place(300*q)}
  running=false;if(id!=mineNow){moving=false;return run()}moving=false;seats();bar();
  if(T?.result&&shown==40&&!opened){opened='1';pick=null;await wait(700*speed());if(id==mineNow&&!rev){plates();openSheet('result')}}}
 async function show(m,q){const d=el[m.card],r=rel(m.seat),team=m.seat%2,c=`var(--${mine(m.seat)?'us':'them'})`;pick=pick==m.card?null:pick;
@@ -252,19 +259,19 @@ const pct=p=>p>0&&p<.005?'<1%':Math.round(p*100)+'%';
 // One bar above each card in hand. A card that can be played in more than one way counts them together.
 function histogram(ch){const cs=G.fan||[],p={};for(const o of T.options)p[o.card]=(p[o.card]||0)+(ch[o.action]||0);const top=Math.max(...Object.values(p)),N=cs.length,f=fan(cs),w=Math.min(28,G.step-5);
  return`<div class="hist" role="img" aria-label="${cs.map(c=>`${say(c)} ${Math.round((p[c]||0)*100)}%`).join(', ')}">${cs.map((c,i)=>{const v=p[c]||0,x=f[c].x-(i<N-1?(76*G.hs-G.step)/2:0);return`<div class="${v==top?'top':''}" style="left:${(x-12).toFixed(1)}px;width:${w.toFixed(1)}px"><span>${Math.round(v*100)}%</span><i style="height:${(2+32*v).toFixed(1)}px"></i></div>`}).join('')}</div>`}
-function bar(){const b=$('bar');if(!T||moving&&!rev)return b.innerHTML='';
+function bar(){$('stage').classList.toggle('myturn',!!canPlay());const b=$('bar');if(!T||moving&&!rev)return b.innerHTML='';
  if(rev)return reviewBar();
  if(T.result&&shown==40){b.innerHTML=opened&&!sheet?'<button class="btn go" data-a="result">Show the count</button>':'';return}
- if(!canPlay()){told='';const s=T.turn;b.innerHTML=!pending&&s!=null&&shown==T.moves.length&&s!=room.you?`<p class="mute">${room.here[s]?`Waiting for ${who(s)}`:`${who(s)} is not connected`}</p>`:'';return}
+ if(!canPlay()){told='';const s=T.turn;b.innerHTML=!pending&&s!=null&&shown==T.moves.length&&s!=room.you?`<p class="mute">${T.seats[s].computer?`${who(s)} is thinking`:room.here[s]?`Waiting for ${who(s)}`:`${who(s)} is not connected`}</p>`:'';return}
  if(told!=id+shown){told=id+shown;FX.turn()}
  const o=options(),ch=hints?T.chances:{};
  const pc=x=>ch[x.action]!=null?` <span style="opacity:.6">${pct(ch[x.action])}</span>`:'';
- if(!o.length){if(!Object.keys(ch).length)return b.innerHTML='<p>Your turn</p>';if(room.dev)return b.innerHTML=histogram(ch);
+ if(!o.length){if(!Object.keys(ch).length)return b.innerHTML='';if(room.dev)return b.innerHTML=histogram(ch);
   const best=Object.entries(ch).filter(x=>x[1]>=.005).sort((x,y)=>y[1]-x[1]).slice(0,3).map(([a,p])=>[T.options.find(x=>x.action==a),p]);
   b.innerHTML=`<div class="chips"><span class="chip" style="background:none;padding:0 4px 0 0;color:var(--mute)">Suggested</span>${best.map(([x,p],i)=>`<span class="chip ${i?'':'top'}">${nm(x.card)}${x.takes.length?' takes '+(rk(x.card)==1?'all':list(x.takes)):''} ${pct(p)}</span>`).join('')}</div>`;return}
  b.innerHTML=o.map(x=>`<button class="btn go ${o.length>1?'two':''}" data-play="${x.action}">${rk(x.card)==1?(x.takes.length?'Take everything':'Keep the ace'):x.takes.length?`Take ${list(x.takes)}`:'Lay it down'}${pc(x)}</button>`).join('')}
 function choose(c,quiet){if(pick===c)return;pick=c;if(!quiet)FX.pick();if(!moving)place(170);else{const f=fan(hand(room.you,shown));for(const x in f)if(!drag||x!=drag.c){time(el[x],170);put(el[x],f[x].x,f[x].y,f[x].s,f[x].rot,f[x].z)}}bar()}
-async function play(o){if(!canPlay())return;pending=true;const t=T.moves.length,c=o.card;bar();const p=spots([...table(shown),c])[c];if(!o.takes.length){time(el[c],280);put(el[c],p.x,p.y,p.s,p.rot,30)}
+async function play(o){if(!canPlay())return;pending=true;const t=T.moves.length,c=o.card;bar();const p=spots([...table(shown),c])[c];if(!o.takes.length){el[c].classList.remove('mine');time(el[c],280);put(el[c],p.x,p.y,p.s,p.rot,30)}
  // If the answer gets lost, ask again: the number of cards played keeps one card from being played twice.
  let ok=false;for(let i=0;i<5&&!ok&&T&&T.moves.length==t;i++)try{await call('/api/play',{action:o.action,t},5000);ok=true}catch(e){if(e.known){if(!i)toast(cap(e.message));break}toast('Reconnecting...',2500);await wait(400);await poll()}
  pending=false;pick=null;if(!T)return;if(!ok&&T.moves.length==t)place();run();bar()}
@@ -291,7 +298,7 @@ function step(k){rev.n=Math.max(0,Math.min(40,rev.n+k));place(300);const m=rev.n
  table(rev.n).forEach(c=>el[c].classList.toggle('glow',m&&!m.captures&&c==m.move[0]));if(k)m?.captures?FX.take():FX.lay();
  $('say').innerHTML=m?`${rev.n}. ${tell(m)}${m.scopa?', scopa':''}`:`Deal ${rev.deal}, all hands open`;bar()}
 function reviewBar(){const m=rev.n?rev.d.moves[rev.n-1]:null;let chips='';
- if(m?.chances&&m.options.length>1){const p=m.options.map((x,k)=>[x,m.chances[k]]).filter(x=>x[1]>=.005).sort((x,y)=>y[1]-x[1]).slice(0,4);chips=`<div class="chips"><span class="chip" style="background:none;padding:0 2px">${esc(m.model)}</span>${p.map(([x,q])=>`<span class="chip ${x[0]==m.move[0]&&x[1].join()==m.move[1].join()?'top':''}">${nm(x[0])}${x[1].length?' takes '+(rk(x[0])==1?'all':list(x[1])):''} ${Math.round(q*100)}%</span>`).join('')}</div>`}
+ if(m?.chances&&m.options.length>1){const same=x=>x[0]==m.move[0]&&x[1].join()==m.move[1].join(),th=rev.d.thoughts?.[rev.n],p=m.options.map((x,k)=>[x,m.chances[k]]).filter(x=>x[1]>=.005||same(x[0])).sort((x,y)=>y[1]-x[1]).slice(0,4);chips=`<div class="chips">${th?'':`<span class="chip" style="background:none;padding:0 2px">${esc(m.model)}</span>`}${th?`<span class="chip" style="background:#3a4470">Thinking +${th.gain.toFixed(1)}</span>`:''}${p.map(([x,q])=>`<span class="chip ${same(x)?'top':''}">${nm(x[0])}${x[1].length?' takes '+(rk(x[0])==1?'all':list(x[1])):''} ${Math.round(q*100)}%</span>`).join('')}</div>`}
  $('bar').innerHTML=chips+`<div class="keys"><button class="round" data-a="back" aria-label="Back one card" ${rev.n?'':'disabled'} style="width:52px;height:48px;flex:none">&#8249;</button><button class="btn go" data-a="fwd" ${rev.n<40?'':'disabled'}>Next</button>${room.dev&&rev.n?'<button class="btn" data-a="flag" style="min-width:0">Flag</button>':''}<button class="btn" data-a="done" style="min-width:0">Done</button></div>`}
 
 // --- sheets ----------------------------------------------------------------
@@ -304,16 +311,15 @@ const PV=[0,16,12,13,14,15,18,21,10,10,10],prim=p=>{const b=[0,1,2,3].map(s=>Mat
 const standalone=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
 let digits='',models=null;
 const SHEETS={
- menu(){const tip=!standalone()&&/iPhone|iPad/.test(navigator.userAgent);return`<h2>${T?`Deal ${T.deal}`:'Settings'}</h2>${T?`<p class="mute">${T.target?`Match to ${T.target}`:'One deal'}</p>`:''}<div style="margin-top:12px">
+ menu(){return`<h2>${T?`Deal ${T.deal}${T.target?`, to ${T.target}`:''}`:'Settings'}</h2><div class="tight">
  ${sw('sound',sound,'Sound')}
- ${sw('hints',hints,'Suggestions','What the AI would play with your cards')}
+ ${sw('hints',hints,'Suggestions')}
  ${T&&T.history.length?`<button class="opt" data-a="deals"><span>Look back at a deal</span><span>${T.history.length}</span></button>`:''}
  <button class="opt" data-a="name"><span>Your name</span><span>${esc(room.names[room.you])}</span></button>
- ${sw('dev',room.dev,'Dev mode',room.unlocked?'':'Needs the 4-digit code')}</div>
- <p class="mute" style="font-size:14px;margin:14px 0 6px">Speed</p>${seg('speed',speed(),[['1.6','Calm'],['1','Normal'],['0.55','Fast']])}
- ${room.dev?devInfo():''}
- ${tip?'<p class="mute" style="font-size:14px;margin-top:16px">For full screen, press Share in Safari and choose Add to Home Screen.</p>':''}
- <div class="stack">${T?`<button class="btn wide" data-a="stop">${sure?'End it for everybody?':'End the match'}</button>`:room.playing?'':'<button class="btn wide" data-a="leave">Leave the table</button>'}<button class="btn go wide" data-a="close">${T?'Back to the game':'Done'}</button></div>`},
+ <div class="opt"><span>Speed</span>${seg('speed',speed(),[['1.6','Calm'],['1','Normal'],['0.55','Fast']])}</div>
+ ${sw('dev',room.dev,'Dev mode')}
+ ${room.dev?devInfo():''}</div>
+ <div class="pair" style="margin-top:14px">${T?`<button class="btn" data-a="stop">${sure?'Sure? End it':'End the match'}</button>`:room.playing?'':'<button class="btn" data-a="leave">Leave the table</button>'}<button class="btn go" data-a="close">${T?'Back':'Done'}</button></div>`},
  result(){const X=T.result,u=room.you%2,o=[u,1-u],P=X.points,w=T.winner,last=T.moves[39];
   const coins=p=>p.filter(c=>su(c)==3).length,nap=p=>{let k=0;while(p.includes(30+k))k++;return k>2?`A to ${F[k]||k}`:''};
   const rows=[['Scope','scopas',()=>''],['Cards','cards',p=>p.length],['Denari','denari',coins],['Settebello','settebello',()=>''],['Primiera','primiera',p=>prim(p)||'no'],['Napola','napola',nap]];
@@ -331,8 +337,8 @@ const SHEETS={
  gone(){const out=played(shown);return`<h2>Cards played</h2><div class="gone">${[3,0,1,2].flatMap(s=>[...Array(10).keys()].map(r=>`<span class="${out.has(s*10+r)?'out':''}">${R(s*10+r)}${suit(s)}</span>`)).join('')}</div><div class="stack"><button class="btn go wide" data-a="close">Back to the game</button></div>`},
  player:()=>`<h2>${who2(models)}</h2><div style="margin-top:12px">${room.players.map(p=>`<button class="opt" data-a="setmodel" data-v="${esc(p.id)}"><span>${esc(p.label)}</span><span>${room.models[models]==p.id?'&#10003;':''}</span></button>`).join('')}</div>`};
 const who2=s=>['You','After you','Your partner','Before you'][s];
-function devInfo(){if(!T)return`<div style="margin-top:14px">${sw('best',room.best_move,'AI always plays its likeliest move','Off: it mixes its moves, as in training')}</div>`;
- return`<div style="margin-top:14px">${T.models.map((m,s)=>m?`<div class="opt"><span>${esc(T.seats[s].name)}</span><span>${esc(m)}</span></div>`:'').join('')}${T.aids?'<button class="opt" data-a="gone"><span>Cards played</span><span>'+shown+'</span></button>':''}</div><p class="mute" style="font-size:14px;margin-top:10px">${T.aids?'You play alone with the AI, so all hands are open.':'All hands stay hidden, because other people are at the table. After a deal, look back to see what the model thought.'}</p>`}
+function devInfo(){if(!T)return sw('best',room.best_move,'AI always plays its likeliest move')+sw('think',room.think,'AI thinks before it plays');
+ return`<div class="opt"><span>AI</span><span>${esc([...new Set(T.models.filter(Boolean))].join(' and '))}</span></div>${T.aids?'<button class="opt" data-a="gone"><span>Cards played</span><span>'+shown+'</span></button>':''}`}
 
 // --- lobby -----------------------------------------------------------------
 const local=()=>/^(127\.|localhost|\[::1)/.test(location.host);
@@ -354,7 +360,7 @@ function drawLobby(){$('stage').hidden=true;$('lobby').hidden=false;const u=room
 async function invite(){const b=base();if(!b)return openSheet('address');const url=`${b}/?code=${room.code}`;
  if(navigator.share&&/iPhone|iPad|Android/.test(navigator.userAgent))try{await navigator.share({title:'Scopone',text:`Come and play scopone. Match code: ${room.code}`,url});return}catch(e){if(e.name=='AbortError')return}
  let copied=true;try{await navigator.clipboard.writeText(url)}catch{copied=false}
- openSheet('link',`<h2>${copied?'Link copied':'Copy this link'}</h2><p class="mute" style="margin-top:6px">The same link is for everybody, your own phone too. The match code is <b style="color:var(--text)">${esc(room.code)}</b>.</p><div class="stack"><input class="field" readonly value="${esc(url)}" onfocus="this.select()">${local()?'<button class="btn wide" data-a="address">Change the tunnel address</button>':''}<button class="btn go wide" data-a="close">Done</button></div>`)}
+ openSheet('link',`<h2>${copied?'Link copied':'Copy this link'}</h2><p class="mute" style="margin-top:6px">The same link is for everybody at this table. The match code is <b style="color:var(--text)">${esc(room.code)}</b>.</p><div class="stack"><input class="field" readonly value="${esc(url)}" onfocus="this.select()">${local()?'<button class="btn wide" data-a="address">Change the tunnel address</button>':''}<button class="btn go wide" data-a="close">Done</button></div>`)}
 
 let sure=false;
 const DO={
@@ -365,7 +371,7 @@ const DO={
  async dev(){if(room.dev||room.unlocked){const on=!room.dev;await send('/api/dev',{on});refresh();if(T){build();if(!moving)place(200);bar()}else drawLobby();toast(on?'Dev mode on':'Dev mode off')}else{digits='';openSheet('pad')}},
  next:()=>send('/api/next'),again:()=>send('/api/start'),end:async()=>{await send('/api/end');closeSheet()},
  stop(){if(sure)return DO.end();sure=true;refresh()},
- async leave(){if(await send('/api/leave')){key='';store.set('key','');joinPage()}},
+ async leave(){if(await send('/api/leave')){key=param='';store.set('key','');history.replaceState(null,'','/');joinPage()}},
  sit:v=>send('/api/sit',{seat:+v}),free:v=>send('/api/free',{seat:+v}),invite,
  review:v=>review(+v),back:()=>step(-1),fwd:()=>step(1),
  done(){rev=null;mode='play';build();shown=Math.min(shown,T.moves.length);place(0);$('say').textContent='';if(T.result&&shown==40)openSheet('result');else{run();bar()}},
@@ -374,7 +380,7 @@ const DO={
  saveaddr(){store.set('address',$('addr').value.trim());if(base())invite();else toast('That address does not look right')},
  address:()=>openSheet('address'),target:v=>send('/api/setup',{target:v=='null'?null:+v}),
  player(v){models=+v;openSheet('player')},async setmodel(v){const m=[...room.models];m[models]=v;if(await send('/api/setup',{models:m}))closeSheet()},
- best:()=>send('/api/setup',{best_move:!room.best_move}),
+ best:()=>send('/api/setup',{best_move:!room.best_move}),think:()=>send('/api/setup',{think:!room.think}),
  async start(){lobbyRaw='busy';drawLobby();await send('/api/start');lobbyRaw='';if(!T)drawLobby()}};
 document.addEventListener('click',async e=>{wake();const b=e.target.closest('button');
  if(e.target.id=='shade'&&sheet!='pad')return closeSheet();if(!b)return;
@@ -390,6 +396,6 @@ for(const x of[$('app'),document.body,document.scrollingElement,$('stage')])x.ad
 let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(T){build();if(!moving)place(0);bar()}},80)});
 // A sheet with the count makes a small sound for each line, then for the result.
 new MutationObserver(()=>{if(sheet=='result'&&T?.result&&$('sheet').dataset.s!=id){$('sheet').dataset.s=id;for(let i=0;i<6;i++)setTimeout(()=>FX.point(i),150+i*110);if(T.winner!=null&&T.winner>=0)setTimeout(()=>T.winner==room.you%2?FX.win():FX.lose(),950)}}).observe($('sheet'),{childList:true});
-if(param&&param!=store.get('code',''))key='';
+if(param&&param!=store.get('code',''))key='';  // a friend's link, while sitting at another table
 poll();
 }</script></body></html>
