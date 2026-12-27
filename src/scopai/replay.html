@@ -68,7 +68,7 @@ td b{font-size:22px;line-height:1;margin-right:8px}tr.sum td,tr.sum th{border:0;
 section{display:flex;flex-direction:column}#log{height:260px}}
 </style>
 <script>{
-const G=/*GAMES*/[],ME=/*SEAT*/0;  // ME sits at the bottom
+const G=/*GAMES*/[];
 document.body.classList.toggle('one',G.length==1);
 const $=i=>document.getElementById(i),S=['♥','♠','♣','♦'].map(x=>x+'\uFE0E'),F={1:'A',8:'J',9:'Q',10:'K'},rk=c=>c%10+1,su=c=>c/10|0;
 const nm=c=>(F[rk(c)]||rk(c))+S[su(c)],list=a=>a.map(nm).join(' '),PV=[0,16,12,13,14,15,18,21,10,10,10];
@@ -96,7 +96,7 @@ const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
 function draw(){const g=G[gi],m=n<40?g.moves[n]:null,last=n?g.moves[n-1]:null;
  [...$('games').children].forEach((b,i)=>{b.classList.toggle('on',i==gi);b.setAttribute('aria-pressed',i==gi)});
  const P=['s','e','n','w'];
- $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${P[(s-ME+4)%4]}"><b>${who(g,s)}, team ${team(s)}${who(g,s)==esc(g.names[s])?'':` <small>${esc(g.names[s])}</small>`}</b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
+ $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>${who(g,s)}, team ${team(s)}${who(g,s)==esc(g.names[s])?'':` <small>${esc(g.names[s])}</small>`}</b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
  +`<div id="table">${last?`<div><small>${who(g,last.seat)} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
  $('say').innerHTML=last?`${n}. ${who(g,last.seat)} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. ${who(g,m.seat)} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;
  $('slide').value=n;$('prev').disabled=$('first').disabled=!n;$('next').disabled=n==40;

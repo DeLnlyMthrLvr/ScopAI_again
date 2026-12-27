@@ -5,8 +5,9 @@
     python scripts/play.py --lan                          # friends in the same network join
     python scripts/play.py --url https://...              # friends join through a tunnel to this port
 
-A model is a checkpoint file, a folder of checkpoints or wandb:RUN_ID. Finished
-deals are saved in runs/games.
+A model is a checkpoint file, a folder of checkpoints or wandb:RUN_ID. The first
+one plays unless dev mode chooses others. Finished deals are saved in runs/games.
+Links and dev code stay the same between games (runs/table.json).
 """
 import argparse
 import socket
@@ -14,7 +15,7 @@ import webbrowser
 from pathlib import Path
 
 from scopai.models import checkpoints, download
-from scopai.server import Room, serve
+from scopai.server import Room, save_secrets, saved_secrets, serve
 
 
 def local_address():
@@ -31,6 +32,8 @@ def main():
     parser.add_argument("--lan", action="store_true", help="let people on the same network join")
     parser.add_argument("--url", help="address of a tunnel to this port; it can also be pasted in the page")
     parser.add_argument("--port", type=int, default=8421)
+    parser.add_argument("--dev-code", help="set the 4 digits that open dev mode; kept for the next games")
+    parser.add_argument("--new-links", action="store_true", help="make the old links and code stop working")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
 
@@ -47,12 +50,19 @@ def main():
     specs = list(dict.fromkeys(map(str, specs)))
 
     address = local_address() if args.lan else None
-    room = Room(specs, args.runs / "games")
+    private = args.runs / "table.json"
+    known = saved_secrets(private, renew=args.new_links)
+    if args.dev_code:
+        if not (len(args.dev_code) == 4 and args.dev_code.isdigit() and args.dev_code.isascii()):
+            parser.error("--dev-code needs 4 digits")
+        known["code"] = args.dev_code
+        save_secrets(private, known)
+    room = Room(specs, args.runs / "games", known["keys"], known["code"])
     try:
         server = serve(room, "0.0.0.0" if args.lan else "127.0.0.1", args.port, address, args.url)
     except OSError as error:
         raise SystemExit(f"Cannot use port {args.port} ({error.strerror}). Is a game already running? Try --port 8422.")
-    print(f"Open {room.links[0]}\nKeep this link to yourself. Ctrl+C stops the game.", flush=True)
+    print(f"Open {room.links[0]}\nKeep this link to yourself. Dev code: {room.code}. Ctrl+C stops the game.", flush=True)
     if not args.no_browser:
         webbrowser.open(room.links[0])
     try:

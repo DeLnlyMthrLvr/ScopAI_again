@@ -8,10 +8,10 @@ import jax
 import numpy as np
 import pytest
 
-from scopai import engine
+from scopai import engine, replay
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
-from scopai.server import Room, serve
+from scopai.server import Room, saved_secrets, serve
 from scopai.table import Seat, Table
 
 
@@ -99,20 +99,40 @@ def test_everyone_must_be_ready_and_review_has_chances(net):
     if table.winner is None:
         table.next_deal(0)
         assert table.deal_over and table.view(2)["ready"] == [0]
-    page = table.review(1)
-    game = json.loads(page.split("const G=", 1)[1].split(",ME=", 1)[0])[0]
-    for move in game["moves"]:
+    assert not any("chances" in m for m in table.review(1)["moves"])  # only in dev mode
+    for move in table.review(1, with_model=True)["moves"]:
         if move["seat"] == 3:
             assert "chances" not in move  # a simple player has none
         else:  # people are compared with the trained model
             assert move["model"] == "net" and abs(sum(move["chances"]) - 1) < 0.02
 
 
-def test_names_cannot_break_the_page(net):
-    table = Table([Seat("</script><b>x"), Seat("a", net), Seat("b", net), Seat("c", net)], seed=3, target=None)
+def test_aids_only_for_somebody_alone_with_computers(net):
+    shared = Table([Seat("me"), Seat("a", net), Seat("friend"), Seat("b", net)], seed=2)
+    assert shared.aids(0) is None and shared.aids(2) is None
+    alone = Table([Seat("me"), Seat("a", net), Seat("b", net), Seat("c", net)], seed=2)
+    aids, view = alone.aids(0), alone.view(0)
+    assert sorted(sum(aids["hands"], [])) == sorted(np.flatnonzero(np.asarray(alone.state.where) < 4).tolist())
+    assert set(aids["chances"]) == {o["action"] for o in view["options"]}
+    assert abs(sum(aids["chances"].values()) - 1) < 0.02
+    assert "aids" not in view and alone.aids(1) is None
+
+
+def test_flags_are_saved(net, tmp_path):
+    table = Table([Seat("me"), Seat("a", net), Seat("b", net), Seat("c", net)], 3, None, tmp_path / "m.json")
+    with pytest.raises(ValueError):
+        table.flag(0, 1, 5)  # the deal is not over
     while not table.deal_over:
         table.play(0, table.view(0)["options"][0]["action"], len(table.moves))
-    assert "</script><b>" not in table.review(1)
+    table.flag(0, 1, 5, "first")
+    table.flag(0, 1, 5, "better note")
+    assert json.loads((tmp_path / "m.json").read_text())["flags"] == [
+        {"deal": 1, "move": 5, "note": "better note", "by": "me"}
+    ]
+
+
+def test_names_cannot_break_the_replay_page():
+    assert "</script><b>" not in replay.page([{"names": ["</script><b>x"]}])
 
 
 def request(link, path, body=None, key=None):
@@ -123,42 +143,85 @@ def request(link, path, body=None, key=None):
         return answer.read().decode()
 
 
-def test_server_keeps_seats_apart(tmp_path):
-    room = Room(games=tmp_path)
+@pytest.fixture
+def room(tmp_path):
+    room = Room(games=tmp_path, code="0042")
     server = serve(room, port=0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        host, _, friend, _ = room.links
-        start = {
-            "seats": [{"name": "A", "player": "person"}, {"player": "greedy"}, {"name": "B", "player": "person"}, {"player": "careful"}],
-            "target": None,
-        }
+    yield room
+    server.shutdown()
+    server.server_close()
 
-        def status(*args, **kw):
-            with pytest.raises(urllib.error.HTTPError) as error:
-                request(*args, **kw)
-            return error.value.code
 
-        assert status(host, "/api/state", key="wrong") == 403
-        assert status(host, "/api/state", key="") == 403
-        assert status(friend, "/api/start", start) == 403  # only the host
-        bad = start | {"seats": [start["seats"][0], {"player": "/etc/passwd"}] + start["seats"][2:]}
-        assert status(host, "/api/start", bad) == 400  # only models on offer
-        request(host, "/api/start", start)
-        mine, theirs = (json.loads(request(k, "/api/state")) for k in (host, friend))
-        assert not set(mine["table"]["dealt"]) & set(theirs["table"]["dealt"])
-        assert "keys" not in theirs  # a guest cannot open other seats
-        assert json.loads(request(room.links[1], "/api/state"))["table"] is None
-        assert theirs["here"] == [True, False, True, False]  # who has opened their link
-        opened = request(friend, "/s/" + room.keys[2])
-        assert "<title>Scopone</title>" in opened and not any(k in opened for k in room.keys)
-        assert status(host, "/api/review?deal=1") == 400
-        while not room.table.deal_over:
-            link = room.links[room.table.turn]
-            view = json.loads(request(link, "/api/state"))["table"]
-            request(link, "/api/play", {"action": view["options"][0]["action"], "t": len(view["moves"])})
-        assert "Scopone replays" in request(friend, "/api/review?deal=1")
-        assert len(list(tmp_path.glob("*.json"))) == 1
-    finally:
-        server.shutdown()
-        server.server_close()
+def refused(*args, **kw):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        request(*args, **kw)
+    return error.value.code
+
+
+def test_server_keeps_seats_apart(room, tmp_path):
+    host, _, friend, _ = room.links
+    assert refused(host, "/api/state", key="wrong") == 403
+    assert refused(host, "/api/state", key="") == 403
+    for path, body in (("/api/start", {}), ("/api/setup", {"target": 11}), ("/api/end", {})):
+        assert refused(friend, path, body) == 403  # only the host
+    assert refused(host, "/api/setup", {"people": [False] * 4}) == 400
+    request(host, "/api/setup", {"people": [True, False, True, False], "target": None})
+    request(friend, "/api/name", {"name": "  B  "})
+    request(host, "/api/start", {})
+    mine, theirs = (json.loads(request(k, "/api/state")) for k in (host, friend))
+    assert not set(mine["table"]["dealt"]) & set(theirs["table"]["dealt"])
+    assert mine["names"][2] == "B"
+    assert "keys" not in theirs  # a guest cannot open other seats
+    assert json.loads(request(room.links[1], "/api/state"))["table"] is None
+    assert theirs["here"] == [True, False, True, False]  # who has opened their link
+    opened = request(friend, "/s/" + room.keys[2])
+    assert "<title>Scopone</title>" in opened and not any(k in opened for k in [*room.keys, room.code])
+    assert refused(host, "/api/review?deal=1") == 400
+    while not room.table.deal_over:
+        link = room.links[room.table.turn]
+        view = json.loads(request(link, "/api/state"))["table"]
+        request(link, "/api/play", {"action": view["options"][0]["action"], "t": len(view["moves"])})
+    assert len(json.loads(request(friend, "/api/review?deal=1"))["moves"]) == 40
+    assert len(list(tmp_path.glob("*.json"))) == 1
+
+
+def test_dev_mode_needs_the_code(room):
+    host, _, friend, _ = room.links
+    state = json.loads(request(host, "/api/state"))
+    assert not state["dev"] and "players" not in state and room.code not in json.dumps(state)
+    assert refused(host, "/api/setup", {"models": ["random"] * 4}) == 403
+    assert refused(host, "/api/dev", {"on": True}) == 400
+    request(host, "/api/dev", {"on": True, "code": "0042"})
+    assert refused(host, "/api/setup", {"models": ["/etc/passwd"] * 4}) == 400  # only models on offer
+    request(host, "/api/setup", {"models": ["random"] * 4})
+    request(host, "/api/start", {})
+    state = json.loads(request(host, "/api/state"))
+    assert state["table"]["aids"]["hands"] and state["table"]["models"] == [None, "random", "random", "random"]
+    # Another person at the table: no open hands, even with the code.
+    request(host, "/api/setup", {"people": [True, False, True, False]})
+    request(host, "/api/start", {})
+    request(friend, "/api/dev", {"on": True, "code": "0042"})
+    for link in (host, friend):
+        assert json.loads(request(link, "/api/state"))["table"]["aids"] is None
+    # Off and on again needs no code; without it everything is hidden.
+    request(host, "/api/dev", {"on": False})
+    assert "aids" not in json.loads(request(host, "/api/state"))["table"]
+    request(host, "/api/dev", {"on": True})
+
+
+def test_dev_code_cannot_be_guessed(room):
+    guest = room.links[1]
+    for i in range(5):
+        assert refused(guest, "/api/dev", {"on": True, "code": f"{i + 1000}"}) == 400
+    assert refused(guest, "/api/dev", {"on": True, "code": "0042"}) == 400  # even the right one has to wait
+    assert not room.dev
+    room.locked_until = 0
+    request(guest, "/api/dev", {"on": True, "code": "0042"})
+
+
+def test_links_and_code_stay_the_same(tmp_path):
+    path = tmp_path / "runs" / "table.json"
+    first = saved_secrets(path)
+    assert saved_secrets(path) == first and path.stat().st_mode & 0o077 == 0
+    assert len(first["code"]) == 4 and saved_secrets(path, renew=True)["keys"] != first["keys"]
