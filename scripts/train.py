@@ -13,11 +13,12 @@ from pathlib import Path
 
 import jax
 
-from scopai import engine, ppo
-from scopai.evaluate import compare
-from scopai.players import careful_player, greedy_player
+from scopai import engine, ppo, replay
+from scopai.models import from_params, load
+from scopai.stats import full_report
 
-RIVALS = {"greedy": greedy_player, "careful": careful_player}
+RIVALS = [load("greedy"), load("careful")]
+SAMPLES = (1, 2)  # the same two deals at every checkpoint, so that play can be compared
 
 
 def parse_args():
@@ -101,13 +102,16 @@ def main():
         if run and not args.no_upload:
             uploads[:] = [run.log_artifact(str(path), name=f"checkpoint-{run.id}", type="model", aliases=["latest", f"update-{state.update}"])]
 
-    def evaluate(params):
-        net = ppo.make_player(params)
-        scores = {}
-        for name, rival in RIVALS.items():
-            mean, se = compare(jax.random.PRNGKey(1), (net, net), (rival, rival), args.eval_deals)
-            scores |= {f"eval/{name}": float(mean), f"eval/{name}_se": float(se)}
-        return scores
+    def evaluate(state):
+        """Scores and game statistics, and sample games to step through."""
+        model = from_params(state.params, f"update {state.update}", state.update)
+        report = full_report(model, RIVALS, args.eval_deals)
+        if run:
+            import wandb
+
+            games = [replay.play(model, rival, seed) for rival in (model, RIVALS[-1]) for seed in SAMPLES]
+            report["samples/games"] = wandb.Html(replay.page(games), inject=False)
+        return report
 
     def callback(state, info):
         update = state.update
@@ -119,9 +123,10 @@ def main():
         line = f"update {update}  {speed:.0f} deals/s  entropy {info['entropy']:.3f}"
         if update % args.every == 0 or update == args.updates or (progress and progress(update) >= 1):
             save(state)  # first, so that a crash in evaluation loses nothing
-            scores = evaluate(state.params)
+            scores = evaluate(state)
             data |= scores
-            line += "".join(f"  {n} {scores[f'eval/{n}']:+.2f} (se {scores[f'eval/{n}_se']:.2f})" for n in RIVALS)
+            line += "".join(f"  {r.name} {scores[f'eval/{r.name}']:+.2f} (se {scores[f'eval/{r.name}_se']:.2f})" for r in RIVALS)
+            line += f"  scopas/deal {scores['games/scopas_per_deal']:.2f}"
         print(line, flush=True)
         if run:
             run.log(data)

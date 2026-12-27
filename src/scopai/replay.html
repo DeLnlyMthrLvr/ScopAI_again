@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Scopone replays</title>
-<meta name="claude:search" content="Step-by-step replays of scopone scientifico deals between simple computer players. Move through each deal card by card with all four hands open, see every legal move, jump to examples of each house rule, and check the final count. A wine-red card table with white playing cards.">
+<meta name="claude:search" content="Step-by-step replays of scopone scientifico deals between people and computer players. Move through each deal card by card with all four hands open, see every legal move, jump to examples of each house rule, and check the final count. A wine-red card table with white playing cards.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap">
 <style>
@@ -66,7 +66,9 @@ const by=a=>[...a].sort((x,y)=>rk(x)-rk(y)||su(x)-su(y));
 const el=(c,k='')=>`<span class="c ${su(c)==0||su(c)==3?'r':''} ${su(c)==3?'d':''} ${k}">${F[rk(c)]||rk(c)}<i>${S[su(c)]}</i></span>`;
 const at=(g,n,w)=>g.positions[n].flatMap((x,c)=>x==w?[c]:[]);
 let gi=0,n=0,timer=0;
-const team=s=>s%2?'B':'A';
+const team=s=>s%2?'B':'A',esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const pairName=(g,t)=>g.names[t]==g.names[t+2]?esc(g.names[t]):esc(g.names[t])+' + '+esc(g.names[t+2]);
+const show=(o)=>nm(o[0])+(o[1].length?' takes '+(rk(o[0])==1?'all':list(o[1])):rk(o[0])==1?' kept':' laid');
 const what=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4);
  if(!m.captures)return'lays it down';
  if(rk(c)==1)return tab.length?'ace takes the table: '+list(by(t)):'ace on an empty table, keeps it';
@@ -76,12 +78,14 @@ const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
  if(i==39&&m.leftovers.length)out.push(`Left on the table: ${list(m.leftovers)}. They go to team ${'AB'[m.leftovers_to]}, the last to capture.`);
  if(rk(c)==1&&tab.length)out.push('An ace never counts as scopa.');
  const o=m.options.filter(x=>x[0]!=c||x[1].join()!=t.join());
- out.push(o.length?'Other legal moves: '+o.map(([a,b])=>nm(a)+(b.length?' takes '+(rk(a)==1?'all':list(b)):' laid')).join(', ')+'.':'It was the only legal move.');
+ if(m.chances&&m.options.length>1){const p=m.options.map((x,k)=>[x,m.chances[k]]).sort((x,y)=>y[1]-x[1]),f=p.filter((x,k)=>k<4&&x[1]>=.005);
+  out.push(`<strong>${esc(m.model)} would play:</strong> `+f.map(([x,q])=>`${show(x)} ${Math.round(q*100)}%`).join(', ')+'.')}
+ else out.push(o.length?'Other legal moves: '+o.map(show).join(', ')+'.':'It was the only legal move.');
  return out.join(' ')};
 function draw(){const g=G[gi],m=n<40?g.moves[n]:null,last=n?g.moves[n-1]:null;
  [...$('games').children].forEach((b,i)=>{b.classList.toggle('on',i==gi);b.setAttribute('aria-pressed',i==gi)});
  const P=['s','e','n','w'];
- $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>Seat ${s+1}, team ${team(s)} <small>${g.teams[s%2]}</small></b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
+ $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>Seat ${s+1}, team ${team(s)} <small>${esc(g.names[s])}</small></b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
  +`<div id="table">${last?`<div><small>Seat ${last.seat+1} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
  $('say').innerHTML=last?`Move ${n}: seat ${last.seat+1} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. Seat ${m.seat+1} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;
  $('slide').value=n;$('prev').disabled=$('first').disabled=!n;$('next').disabled=n==40;
@@ -94,7 +98,7 @@ function count(){const g=G[gi],p=[0,1].map(t=>at(g,40,5+t)),q=g.points;
  const nap=a=>{let k=0;while(a.includes(30+k))k++;return k>2?`A to ${F[k]||k} of ori`:'no run of A 2 3'};
  const R=[['Scope','scopas',(t)=>''],['Cards','cards',t=>p[t].length+' cards'],['Ori','denari',t=>p[t].filter(c=>su(c)==3).length+' ori'],['Settebello','settebello',t=>p[t].includes(36)?'has 7♦':''],['Primiera','primiera',t=>prim(p[t])],['Napola','napola',t=>nap(p[t])]];
  const tot=[0,1].map(t=>R.reduce((s,r)=>s+q[r[1]][t],0));
- $('count').innerHTML=`<table><thead><tr><th>Points for</th><th>Team A, ${g.teams[0]}</th><th>Team B, ${g.teams[1]}</th></tr></thead><tbody>${R.map(r=>`<tr><th>${r[0]}</th>${[0,1].map(t=>`<td><b>${q[r[1]][t]}</b>${r[2](t)}</td>`).join('')}</tr>`).join('')}<tr class="sum"><th>Total</th><td>${tot[0]}</td><td>${tot[1]}</td></tr></tbody></table>`}
+ $('count').innerHTML=`<table><thead><tr><th>Points for</th><th>Team A, ${pairName(g,0)}</th><th>Team B, ${pairName(g,1)}</th></tr></thead><tbody>${R.map(r=>`<tr><th>${r[0]}</th>${[0,1].map(t=>`<td><b>${q[r[1]][t]}</b>${r[2](t)}</td>`).join('')}</tr>`).join('')}<tr class="sum"><th>Total</th><td>${tot[0]}</td><td>${tot[1]}</td></tr></tbody></table>`}
 const combos=(a,r)=>{let k=0;for(let b=1;b<1<<a.length;b++){let s=0,z=0;a.forEach((c,i)=>{if(b>>i&1){s+=rk(c);z++}});if(z>1&&s==r)k++}return k};
 const RULES=[['A card takes several cards that add up to it',(g,m,i,t)=>rk(m.move[0])!=1&&m.move[1].length>1],
 ['An equal card must be taken before a sum',(g,m,i,t)=>rk(m.move[0])!=1&&m.move[1].length==1&&combos(t,rk(m.move[0]))>0],
@@ -107,7 +111,7 @@ const RULES=[['A card takes several cards that add up to it',(g,m,i,t)=>rk(m.mov
 $('rules').innerHTML=RULES.map(([name,f])=>{const h=G.flatMap((g,a)=>g.moves.flatMap((m,i)=>f(g,m,i,at(g,i,4))?[[a,i+1]]:[]));
  const pick=[];G.forEach((_,a)=>pick.push(...h.filter(x=>x[0]==a).slice(0,2)));
  return`<div><p>${name}</p>${pick.slice(0,4).map(([a,b])=>`<button data-g="${a}" data-n="${b}">Game ${a+1}, move ${b}</button>`).join('')||'Not in these games'}</div>`}).join('');
-$('games').innerHTML=G.map((g,i)=>`<button data-g="${i}">${i+1}. ${g.teams[0]} v ${g.teams[1]}</button>`).join('');
+$('games').innerHTML=G.map((g,i)=>`<button data-g="${i}">${i+1}. ${esc(g.title)}</button>`).join('');
 const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
 const go=(a,b)=>{const ch=a!=gi;gi=a;n=Math.max(0,Math.min(40,b));draw();if(ch)count();if(n==40&&timer)stop()};
 $('games').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.g,0)}};
