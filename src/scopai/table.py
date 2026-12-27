@@ -13,12 +13,12 @@ from typing import NamedTuple, Optional
 import jax
 import numpy as np
 
-from . import engine, replay
+from . import engine, ppo, replay
 from .actions import ACE, ACTION_KIND, LAY
 from .models import Model
 
 _new_deal, _step, _legal = jax.jit(engine.new_deal), jax.jit(engine.step), jax.jit(engine.legal_actions)
-_points = jax.jit(engine.points)
+_points, _observe, _log_policy = jax.jit(engine.points), jax.jit(engine.observe), jax.jit(ppo.log_policy)
 
 
 @partial(jax.jit, static_argnums=0)
@@ -33,14 +33,19 @@ class Seat(NamedTuple):
 
 
 class Table:
-    def __init__(self, seats, seed, target=21, save_to=None):
-        """target=None plays a single deal. save_to is a file for the whole match."""
+    def __init__(self, seats, seed, target=21, save_to=None, advisor=None):
+        """target=None plays a single deal. save_to is a file for the whole match.
+        advisor is a trained model that gives an opinion in dev mode; by default
+        the first one at the table."""
         if len(seats) != 4 or all(s.model for s in seats):
             raise ValueError("a table needs four seats and at least one person")
         self.seats, self.target, self.save_to = list(seats), target, save_to
         self.started = time.strftime("%Y-%m-%d %H:%M:%S")
         self.key = jax.random.PRNGKey(seed)
-        self.score, self.finished, self.reviews = [0, 0], [], {}
+        self.score, self.finished, self.reviews, self.flags = [0, 0], [], {}, []
+        networks = [s.model for s in self.seats if s.model and s.model.is_network]
+        self.advisor = networks[0] if networks else advisor
+        self._advice = (None, None)
         self.leader = int(jax.random.randint(self._key(), (), 0, 4))
         self._deal()
 
@@ -128,6 +133,7 @@ class Table:
     def _save(self):
         seats = [{"name": s.name, "model": s.model.name if s.model else None} for s in self.seats]
         data = {"started": self.started, "target": self.target, "seats": seats, "deals": self.finished}
+        data["flags"] = self.flags
         path = Path(self.save_to)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -149,9 +155,39 @@ class Table:
         if not self.deal_over or self.winner is not None:
             raise ValueError("the deal is not over" if not self.deal_over else "the match is over")
         self.ready.add(seat)
-        if self.ready >= {i for i, s in enumerate(self.seats) if not s.model}:
+        if self.ready >= set(self.people):
             self.leader = (self.leader + 1) % 4
             self._deal()
+
+    @property
+    def people(self):
+        return [i for i, s in enumerate(self.seats) if not s.model]
+
+    def _chances(self):
+        """What the advisor would do for the player to move, from that seat's own knowledge."""
+        if self.advisor is None or not self.advisor.is_network:
+            return None
+        if self._advice[0] != (len(self.finished), len(self.actions)):
+            legal = _legal(self.state)
+            chances = np.exp(np.asarray(_log_policy(self.advisor.params, _observe(self.state, self.turn), legal)))
+            self._advice = (len(self.finished), len(self.actions)), chances
+        return self._advice[1]
+
+    def advice(self, seat):
+        """How likely the advisor is to choose each legal move, when it is this
+        seat's turn. It knows only what this seat knows, so it is safe with other
+        people at the table."""
+        if seat != self.turn or self._chances() is None:
+            return {}
+        return {a: round(float(self._chances()[a]), 3) for a in replay.ids(_legal(self.state))}
+
+    def aids(self, seat):
+        """Open hands, for testing the AI. None if another person is at the table,
+        because it would be cheating."""
+        if self.people != [seat]:
+            return None
+        where = np.asarray(self.state.where)
+        return {"hands": [replay.ids(where == s) for s in range(4)]}
 
     def view(self, seat):
         """Everything the person in this seat may see."""
@@ -179,20 +215,27 @@ class Table:
             "winner": self.winner,
         }
 
-    def review(self, deal):
-        """Page to step through a finished deal (1 = first) with all hands open.
+    def review(self, deal, with_model=False):
+        """A finished deal (1 = first) as data, with all hands open: see replay.record.
 
-        For seats played by people it shows what a trained model at the table
-        would have done with the same knowledge, if there is one.
+        with_model adds the chances the models gave to each move. For seats played
+        by people that is what the advisor would have done with the same knowledge.
         """
         if not 1 <= deal <= len(self.finished):
             raise ValueError("that deal is not finished")
-        if deal not in self.reviews:
+        if (deal, with_model) not in self.reviews:
             d = self.finished[deal - 1]
-            networks = [s.model for s in self.seats if s.model and s.model.is_network]
-            advisor = networks[0] if networks else None
-            models = [s.model or advisor for s in self.seats]
+            models = [s.model or self.advisor for s in self.seats] if with_model else (None,) * 4
             start = engine.from_hands(np.array(d["hands"]), d["leader"])
             names = [s.name for s in self.seats]
-            self.reviews[deal] = replay.page([replay.record(start, d["actions"], names, models, f"Deal {deal}")])
-        return self.reviews[deal]
+            self.reviews[deal, with_model] = replay.record(start, d["actions"], names, models, f"Deal {deal}")
+        return self.reviews[deal, with_model]
+
+    def flag(self, seat, deal, move, note=""):
+        """Mark a move of a finished deal as strange. Kept in the saved match."""
+        if not (1 <= deal <= len(self.finished) and 1 <= move <= 40):
+            raise ValueError("there is no such move")
+        self.flags = [f for f in self.flags if (f["deal"], f["move"]) != (deal, move)]
+        self.flags.append({"deal": deal, "move": move, "note": str(note)[:300], "by": self.seats[seat].name})
+        if self.save_to:
+            self._save()
