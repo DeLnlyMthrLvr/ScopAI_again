@@ -107,7 +107,7 @@ def _load_file(path, best_move):
     with open(path, "rb") as f:
         saved = pickle.load(f)
     update = int(saved["state"].update) if saved.get("state") is not None else None
-    return from_params(saved["params"], f"{path.parent.name} {path.stem.lstrip('0') or 0}", update, best_move)
+    return from_params(saved["params"], f"{path.resolve().parent.name} {path.stem.lstrip('0') or 0}", update, best_move)
 
 
 def artifact_name(spec, project="scopai"):

@@ -179,7 +179,7 @@ class Table:
             "winner": self.winner,
         }
 
-    def review(self, deal):
+    def review(self, deal, seat=0):
         """Page to step through a finished deal (1 = first) with all hands open.
 
         For seats played by people it shows what a trained model at the table
@@ -194,5 +194,5 @@ class Table:
             models = [s.model or advisor for s in self.seats]
             start = engine.from_hands(np.array(d["hands"]), d["leader"])
             names = [s.name for s in self.seats]
-            self.reviews[deal] = replay.page([replay.record(start, d["actions"], names, models, f"Deal {deal}")])
-        return self.reviews[deal]
+            self.reviews[deal] = replay.record(start, d["actions"], names, models, f"Deal {deal}")
+        return replay.page([self.reviews[deal]], seat)

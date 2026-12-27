@@ -16,6 +16,15 @@ from .models import BASELINES, load
 from .table import Seat, Table
 
 HOST_SEAT = 0
+AWAY_AFTER = 12  # seconds without a request before a person counts as away
+
+
+def _label(spec):
+    """"careful", or "main1, update 41000" for a checkpoint file."""
+    if spec in BASELINES:
+        return f"{spec} (simple)"
+    path = Path(spec).resolve()
+    return f"{path.parent.name}, update {path.stem.lstrip('0') or 0}" if path.suffix == ".pkl" else path.name
 
 
 class Room:
@@ -26,6 +35,8 @@ class Room:
         self.games = Path(games) if games else None
         self.keys = [secrets.token_urlsafe(12) for _ in range(4)]
         self.links = []  # filled by serve()
+        self.address = None  # where other people reach the game, if known
+        self.seen = [0.0] * 4  # when each seat last asked for the state
         self.table = None
         self.match = 0
         self.lock = threading.RLock()
@@ -57,10 +68,12 @@ class Room:
             else:
                 model = self.model(s["player"], bool(best_move))
                 chosen.append(Seat(model.name, model))
+        if len({s.model.name for s in chosen if s.model}) == 1:  # the name matters only to tell them apart
+            chosen = [s._replace(name="AI") if s.model else s for s in chosen]
         names = [s.name for s in chosen]
-        for i, s in enumerate(chosen):  # "main1 30000 (2)" for the second of the same name
+        for i, s in enumerate(chosen):  # "AI 2" for the second of the same name
             if names.count(s.name) > 1:
-                chosen[i] = s._replace(name=f"{s.name} ({names[: i + 1].count(s.name)})")
+                chosen[i] = s._replace(name=f"{s.name} {names[: i + 1].count(s.name)}")
         save_to = None
         if self.games:
             save_to = self.games / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.json"
@@ -69,9 +82,13 @@ class Room:
 
     def view(self, seat):
         host = seat == HOST_SEAT
+        now = time.monotonic()
+        self.seen[seat] = now
         data = {"you": seat, "host": host, "match": self.match, "table": None}
+        data["here"] = [now - t < AWAY_AFTER if t else False for t in self.seen]
         if host:
-            data |= {"players": self.specs, "links": self.links}
+            players = [{"id": s, "label": _label(s)} for s in self.specs]
+            data |= {"players": players, "keys": self.keys, "address": self.address}
         if self.table and not self.table.seats[seat].model:
             data["table"] = self.table.view(seat)
         return data
@@ -81,6 +98,8 @@ def _handler(room):
     page = Path(__file__).with_name("table.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 60  # drops connections that stay silent
+
         def log_message(self, *args):
             pass
 
@@ -117,17 +136,18 @@ def _handler(room):
 
         def do_GET(self):
             url = urlsplit(self.path)
-            if url.path == "/":
+            if url.path == "/" or url.path.startswith("/s/"):
                 return self._send(200, page, "text/html")
             if url.path == "/api/state":
                 return self._answer(lambda seat: ("application/json", json.dumps(room.view(seat))))
             if url.path == "/api/review":
                 deal = parse_qs(url.query).get("deal", ["0"])[0]
-                return self._answer(lambda seat: ("text/html", self._table(seat).review(int(deal))))
+                return self._answer(lambda seat: ("text/html", self._table(seat).review(int(deal), seat)))
             self._send(404, "{}")
 
         def do_POST(self):
-            size = int(self.headers.get("Content-Length") or 0)
+            size = self.headers.get("Content-Length") or "0"
+            size = int(size) if size.isdigit() else 10**9
             if size > 10_000:
                 return self._send(413, "{}")
             raw = self.rfile.read(size)
@@ -151,10 +171,14 @@ def _handler(room):
     return Handler
 
 
-def serve(room, host="127.0.0.1", port=8421, address=None):
-    """Create the server. `address` is what other people's browsers should use."""
+def serve(room, host="127.0.0.1", port=8421, address=None, url=None):
+    """Create the server. `address` is this computer on the local network. `url` is
+    where others reach the game when that is somewhere else, such as a tunnel."""
     server = ThreadingHTTPServer((host, port), _handler(room))
     server.daemon_threads = True
     base = f"http://{address or host}:{server.server_address[1]}"
-    room.links = [f"{base}/#{key}" for key in room.keys]
+    # The key is part of the path, because a tunnel can show a page of its own
+    # first and lose anything after a "#".
+    room.links = [f"{base}/s/{key}" for key in room.keys]
+    room.address = url.rstrip("/") if url else None
     return server

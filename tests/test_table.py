@@ -100,7 +100,7 @@ def test_everyone_must_be_ready_and_review_has_chances(net):
         table.next_deal(0)
         assert table.deal_over and table.view(2)["ready"] == [0]
     page = table.review(1)
-    game = json.loads(page.split("const G=", 1)[1].split(";\n", 1)[0])[0]
+    game = json.loads(page.split("const G=", 1)[1].split(",ME=", 1)[0])[0]
     for move in game["moves"]:
         if move["seat"] == 3:
             assert "chances" not in move  # a simple player has none
@@ -116,7 +116,7 @@ def test_names_cannot_break_the_page(net):
 
 
 def request(link, path, body=None, key=None):
-    base, own = link.split("/#")
+    base, own = link.split("/s/")
     r = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode())
     r.add_header("X-Seat-Key", own if key is None else key)
     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r) as answer:
@@ -147,8 +147,11 @@ def test_server_keeps_seats_apart(tmp_path):
         request(host, "/api/start", start)
         mine, theirs = (json.loads(request(k, "/api/state")) for k in (host, friend))
         assert not set(mine["table"]["dealt"]) & set(theirs["table"]["dealt"])
-        assert "links" not in theirs  # a guest cannot open other seats
+        assert "keys" not in theirs  # a guest cannot open other seats
         assert json.loads(request(room.links[1], "/api/state"))["table"] is None
+        assert theirs["here"] == [True, False, True, False]  # who has opened their link
+        opened = request(friend, "/s/" + room.keys[2])
+        assert "<title>Scopone</title>" in opened and not any(k in opened for k in room.keys)
         assert status(host, "/api/review?deal=1") == 400
         while not room.table.deal_over:
             link = room.links[room.table.turn]

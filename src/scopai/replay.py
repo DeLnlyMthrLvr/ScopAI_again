@@ -83,7 +83,8 @@ def play(a, b, seed):
     return record(start, actions, [m.name for m in models], models)
 
 
-def page(games):
+def page(games, seat=0):
+    """The page for these games, with `seat` at the bottom of the table."""
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
     data = json.dumps(games, separators=(",", ":")).replace("<", "\\u003c")  # names cannot close the script
-    return template.replace("/*GAMES*/[]", data)
+    return template.replace("/*GAMES*/[]", data).replace("/*SEAT*/0", str(int(seat)))

@@ -32,7 +32,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-cont
 #say{font-size:21px;font-weight:500;min-height:92px;margin-top:10px}#say span{display:block;font-size:16px;font-weight:400;color:var(--soft)}
 #side{background:var(--deep);border-radius:18px;padding:16px}
 #log{height:560px;overflow-y:auto;margin:10px -6px 0;display:grid;gap:2px}
-#log button{background:none;text-align:left;display:grid;grid-template-columns:30px 52px 1fr;gap:6px;padding:6px;font-size:16px;line-height:1.25;width:100%;align-items:center}
+#log button{background:none;text-align:left;display:grid;grid-template-columns:30px 84px 1fr;gap:6px;padding:6px;font-size:16px;line-height:1.25;width:100%;align-items:center}
 #log button:hover{background:var(--felt)}#log button.on{background:var(--gold)}
 @media(max-width:900px){#main{grid-template-columns:minmax(0,1fr)}#log{height:300px}}
 @media(max-width:560px){#board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n n" "t t" "w e" "s s";padding:12px}.c{width:36px}#table{min-height:170px}}
@@ -57,16 +57,27 @@ td b{font-size:22px;line-height:1;margin-right:8px}tr.sum td,tr.sum th{border:0;
 </style>
 <div class="lower"><div class="wrap"><h2>Captured so far</h2><div class="two" id="piles"></div></div></div>
 <div class="wrap"><h2>Final count</h2><div id="count"></div></div>
-<div class="lower"><div class="wrap"><h2>Find each rule in these games</h2><div id="rules"></div></div></div>
+<div class="lower" id="find"><div class="wrap"><h2>Find each rule in these games</h2><div id="rules"></div></div></div>
+<style>
+.one header,.one #find{display:none}
+@media(max-width:680px){.wrap{padding:10px 8px}#main{margin-top:8px;gap:12px}#board{padding:8px 6px;gap:6px;box-shadow:inset 0 0 0 4px var(--deep);border-radius:14px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"n n" "t t" "w e" "s s"}
+.seat{padding:4px 2px}.seat b{margin-bottom:3px}.seat .row{gap:2px;min-height:38px}.seat .c{width:30px;height:38px;font-size:16px;border-radius:5px}.seat .c i{font-size:13px}
+#table{min-height:150px;gap:6px}#table .c{width:38px;height:50px;font-size:19px}#table .c i{font-size:16px}#table .row{margin-top:4px!important}
+#say{font-size:18px;line-height:1.3;margin:0 4px 8px;min-height:92px}#say span{font-size:15px}
+#nav{position:sticky;bottom:0;background:var(--bg);padding:8px 0;margin-top:0;display:grid;grid-template-columns:1fr 1fr 2fr;order:3}#nav input{grid-column:1/-1;grid-row:1;width:100%;height:28px}#say{order:-1}#table>div:first-child:not(:last-child)>small{display:none}#play{display:none}
+section{display:flex;flex-direction:column}#log{height:260px}}
+</style>
 <script>{
-const G=/*GAMES*/[];
-const $=i=>document.getElementById(i),S=['♥','♠','♣','♦'],F={1:'A',8:'J',9:'Q',10:'K'},rk=c=>c%10+1,su=c=>c/10|0;
+const G=/*GAMES*/[],ME=/*SEAT*/0;  // ME sits at the bottom
+document.body.classList.toggle('one',G.length==1);
+const $=i=>document.getElementById(i),S=['♥','♠','♣','♦'].map(x=>x+'\uFE0E'),F={1:'A',8:'J',9:'Q',10:'K'},rk=c=>c%10+1,su=c=>c/10|0;
 const nm=c=>(F[rk(c)]||rk(c))+S[su(c)],list=a=>a.map(nm).join(' '),PV=[0,16,12,13,14,15,18,21,10,10,10];
 const by=a=>[...a].sort((x,y)=>rk(x)-rk(y)||su(x)-su(y));
 const el=(c,k='')=>`<span class="c ${su(c)==0||su(c)==3?'r':''} ${su(c)==3?'d':''} ${k}">${F[rk(c)]||rk(c)}<i>${S[su(c)]}</i></span>`;
 const at=(g,n,w)=>g.positions[n].flatMap((x,c)=>x==w?[c]:[]);
 let gi=0,n=0,timer=0;
 const team=s=>s%2?'B':'A',esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const who=(g,s)=>new Set(g.names).size==4?esc(g.names[s]):`Seat ${s+1}`;
 const pairName=(g,t)=>g.names[t]==g.names[t+2]?esc(g.names[t]):esc(g.names[t])+' + '+esc(g.names[t+2]);
 const show=(o)=>nm(o[0])+(o[1].length?' takes '+(rk(o[0])==1?'all':list(o[1])):rk(o[0])==1?' kept':' laid');
 const what=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4);
@@ -85,11 +96,11 @@ const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
 function draw(){const g=G[gi],m=n<40?g.moves[n]:null,last=n?g.moves[n-1]:null;
  [...$('games').children].forEach((b,i)=>{b.classList.toggle('on',i==gi);b.setAttribute('aria-pressed',i==gi)});
  const P=['s','e','n','w'];
- $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>Seat ${s+1}, team ${team(s)} <small>${esc(g.names[s])}</small></b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
- +`<div id="table">${last?`<div><small>Seat ${last.seat+1} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
- $('say').innerHTML=last?`Move ${n}: seat ${last.seat+1} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. Seat ${m.seat+1} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;
+ $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${P[(s-ME+4)%4]}"><b>${who(g,s)}, team ${team(s)}${who(g,s)==esc(g.names[s])?'':` <small>${esc(g.names[s])}</small>`}</b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
+ +`<div id="table">${last?`<div><small>${who(g,last.seat)} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
+ $('say').innerHTML=last?`${n}. ${who(g,last.seat)} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. ${who(g,m.seat)} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;
  $('slide').value=n;$('prev').disabled=$('first').disabled=!n;$('next').disabled=n==40;
- $('log').innerHTML=g.moves.map((x,i)=>`<button data-n="${i+1}" class="${i+1==n?'on':''}"><span>${i+1}</span><span>Seat ${x.seat+1}</span><span><b>${nm(x.move[0])}</b> ${what(g,i)}</span></button>`).join('');
+ $('log').innerHTML=g.moves.map((x,i)=>`<button data-n="${i+1}" class="${i+1==n?'on':''}"><span>${i+1}</span><span style="overflow:hidden;text-overflow:ellipsis">${who(g,x.seat)}</span><span><b>${nm(x.move[0])}</b> ${what(g,i)}</span></button>`).join('');
  const cur=$('log').querySelector('.on');$('log').scrollTop=cur?cur.offsetTop-$('log').offsetTop-200:0;
  const sc=last?last.scopas:[0,0];
  $('piles').innerHTML=[0,1].map(t=>{const p=at(g,n,5+t);return`<div class="pile"><h3>Team ${'AB'[t]}: ${p.length} cards, ${p.filter(c=>su(c)==3).length} ori, ${sc[t]} scop${sc[t]==1?'a':'e'}</h3><div class="row">${p.sort((x,y)=>su(y)-su(x)||x-y).map(c=>el(c)).join('')||'Nothing yet'}</div></div>`}).join('')}

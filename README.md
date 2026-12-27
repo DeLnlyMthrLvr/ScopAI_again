@@ -17,10 +17,12 @@ pytest
 ```
 python scripts/play.py                          # newest checkpoint of every run in runs/
 python scripts/play.py --model wandb:RUN_ID     # a checkpoint uploaded to W&B
-python scripts/play.py --lan                    # others join from their own phone or laptop
+python scripts/play.py --lan                    # others in the same network join
 ```
 
-The game opens in the browser. Each of the other three seats is a person or a computer player, so one to four people can play. Every person gets their own link, which shows only that seat's cards. Without `--lan` nothing outside this computer can reach the game. With it, use a network you trust, because the connection is not encrypted.
+The game opens in the browser. Each of the other three seats is a person or a computer player, so one to four people can play. Every person gets their own link, which shows only that seat's cards. The page is made for phones: the whole game fits on one screen, upright or sideways. With `--lan`, use a network you trust, because the connection is not encrypted.
+
+**Friends elsewhere, with VS Code:** start the game, open the Ports view in VS Code, choose "Forward a Port" and enter 8421. Right-click the port and set Port Visibility to Public, otherwise friends must sign in with your GitHub account. Paste the forwarded address into "Address of the tunnel" on the first page, then send each person their link. The first time, they see a Microsoft warning page and press Continue. Anyone who has a link can play that seat, so send each link to one person only. The links change when the game is restarted.
 
 After each deal, "Review" opens it with all hands visible. If a trained model is at the table, it shows the chance the model gave to each move, and what it would have played in the seats of the people, knowing only what they knew. Finished deals are saved in `runs/games`.
 

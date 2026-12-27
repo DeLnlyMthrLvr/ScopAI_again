@@ -2,7 +2,8 @@
 
     python scripts/play.py                                # newest checkpoint of every run in runs/
     python scripts/play.py --model wandb:RUN_ID           # a checkpoint uploaded to W&B
-    python scripts/play.py --lan                          # friends join from their own phone or laptop
+    python scripts/play.py --lan                          # friends in the same network join
+    python scripts/play.py --url https://...              # friends join through a tunnel to this port
 
 A model is a checkpoint file, a folder of checkpoints or wandb:RUN_ID. Finished
 deals are saved in runs/games.
@@ -28,6 +29,7 @@ def main():
     parser.add_argument("--model", action="append", default=[], help="can be repeated")
     parser.add_argument("--runs", type=Path, default=Path("runs"), help="folder with training runs")
     parser.add_argument("--lan", action="store_true", help="let people on the same network join")
+    parser.add_argument("--url", help="address of a tunnel to this port; it can also be pasted in the page")
     parser.add_argument("--port", type=int, default=8421)
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
@@ -47,7 +49,7 @@ def main():
     address = local_address() if args.lan else None
     room = Room(specs, args.runs / "games")
     try:
-        server = serve(room, "0.0.0.0" if args.lan else "127.0.0.1", args.port, address)
+        server = serve(room, "0.0.0.0" if args.lan else "127.0.0.1", args.port, address, args.url)
     except OSError as error:
         raise SystemExit(f"Cannot use port {args.port} ({error.strerror}). Is a game already running? Try --port 8422.")
     print(f"Open {room.links[0]}\nKeep this link to yourself. Ctrl+C stops the game.", flush=True)
