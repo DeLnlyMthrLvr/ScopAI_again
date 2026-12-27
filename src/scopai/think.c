@@ -159,14 +159,77 @@ static void chances(const Net *net, const State *s, const Move *moves, int count
     for (int m = 0; m < count; m++) p[m] /= sum;
 }
 
-/* Legal moves and their chances after `t` moves; also the points once the deal is over. */
-int options(const Net *net, const int8_t *hands, int leader, int t, const Move *past, Move *out, float *p, int *points) {
+/* How people play: a small model fitted to saved games, see people.py. It scores each
+ * move by a few plain features and the network's opinion. seats[i] is 1 for a person. */
+#define PERSON_FEATURES 13
+typedef struct { const float *weights, *worth; int8_t seats[4]; } People;
+
+static const double LOG_FACTORIAL[41] = {
+    0.000000000, 0.000000000, 0.693147181, 1.791759469, 3.178053830, 4.787491743, 6.579251212,
+    8.525161361, 10.604602903, 12.801827480, 15.104412573, 17.502307846, 19.987214496, 22.552163853,
+    25.191221183, 27.899271384, 30.671860106, 33.505073450, 36.395445208, 39.339884187, 42.335616461,
+    45.380138898, 48.471181352, 51.606675568, 54.784729398, 58.003605223, 61.261701761, 64.557538627,
+    67.889743137, 71.257038967, 74.658236349, 78.092223553, 81.557959456, 85.054467018, 88.580827542,
+    92.136175604, 95.719694542, 99.330612455, 102.968198615, 106.631760261, 110.320639715};
+static double log_choose(int n, int k) { return LOG_FACTORIAL[n] - LOG_FACTORIAL[k] - LOG_FACTORIAL[n - k]; }
+
+/* p: chances that the network gives; x[count][PERSON_FEATURES]: in the order of people.FEATURES */
+static void describe(const float *value, const State *s, const Move *moves, int count, const float *p, float *x) {
+    int me = seat_of(s), unseen = 0, next = 10, of_rank[11] = {0}, held[11] = {0};
+    uint64_t table = 0;
+    for (int c = 0; c < 40; c++) {
+        if (s->where[c] == TABLE) table |= 1ull << c;
+        else if (s->where[c] == me) held[rank_of(c)]++;
+        else if (s->where[c] < TABLE) unseen++, of_rank[rank_of(c)]++;
+    }
+    for (int i = 0; i < s->t; i++) next -= ((s->leader + i - me) & 3) == 1;
+    for (int m = 0; m < count; m++, x += PERSON_FEATURES) {
+        int c = moves[m].card, kind = moves[m].kind, captures = kind != LAY, taken = 0, denari = captures && c >= 30, total = 0;
+        uint64_t left = captures ? table & ~moves[m].takes : table | 1ull << c;
+        float worth = captures ? value[c] : 0, risk = 0;
+        for (int i = 0; i < 40; i++) {
+            if (moves[m].takes >> i & 1) taken++, denari += i >= 30, worth += value[i];
+            if (left >> i & 1) total += rank_of(i);
+        }
+        int scopa = captures && kind != ACE && !left && s->t < 39;
+        if (total >= 2 && total <= 10 && s->t < 38 && of_rank[total]) { /* players.scopa_risk */
+            int rest = unseen - of_rank[total];
+            risk = 1 - (rest >= next ? exp(log_choose(rest, next) - log_choose(unseen, next)) : 0);
+        }
+        const float row[PERSON_FEATURES] = {
+            logf(p[m] > 1e-4f ? p[m] : 1e-4f), worth / 5 + 2 * scopa, risk, kind == SINGLE || kind == SUM, taken / 3.0f,
+            scopa, kind == ACE, kind == ACE && !table, !captures && held[rank_of(c)] > 1, denari,
+            (moves[m].takes >> 36 & 1) || (c == 36 && captures), total > 0 && total <= 10, rank_of(c) / 10.0f};
+        memcpy(x, row, sizeof row);
+    }
+}
+
+static void player_chances(const Net *net, const People *people, const State *s, const Move *moves, int count, float *p) {
+    float x[MAX_MOVES * PERSON_FEATURES], best = -1e30f, sum = 0;
+    chances(net, s, moves, count, p);
+    if (!people->seats[seat_of(s)]) return;
+    describe(people->worth, s, moves, count, p, x);
+    for (int m = 0; m < count; m++) {
+        p[m] = dot(people->weights, x + m * PERSON_FEATURES, PERSON_FEATURES);
+        if (p[m] > best) best = p[m];
+    }
+    for (int m = 0; m < count; m++) sum += p[m] = expf(p[m] - best);
+    for (int m = 0; m < count; m++) p[m] /= sum;
+}
+
+/* Legal moves after `t` moves, the network's chances, and what people.py needs to know
+ * about each move; also the points once the deal is over. */
+int options(const Net *net, const float *worth, const int8_t *hands, int leader, int t, const Move *past, Move *out,
+            float *p, float *features, int *points) {
     State s;
     begin(&s, hands, leader);
     for (int i = 0; i < t; i++) step(&s, past[i]);
     *points = score(&s);
     int count = t < 40 ? legal_moves(&s, out) : 0;
-    if (count) chances(net, &s, out, count, p);
+    if (count) {
+        chances(net, &s, out, count, p);
+        describe(worth, &s, out, count, p, features);
+    }
     return count;
 }
 
@@ -183,7 +246,7 @@ static int valid_deal(const int8_t *hands) { /* engine.valid_deal */
 /* Guess who was dealt the hidden cards, `count` times. known[c] is the seat that was
  * dealt card c, or -1 if `me` cannot know. weight: log chance that the others play as
  * they did; `slack` is how often each seat is expected to do something else. */
-void guess(const Net *net, const int8_t *known, int me, int leader, int t, const Move *past, const float *slack,
+void guess(const Net *net, const People *people, const int8_t *known, int me, int leader, int t, const Move *past, const float *slack,
            uint64_t seed, int count, int8_t *hands, double *weight) {
     int hidden[40], owner[40], n = 0, need[4] = {10, 10, 10, 10};
     double top = -1e30;
@@ -213,7 +276,7 @@ void guess(const Net *net, const int8_t *known, int me, int leader, int t, const
                 float p[MAX_MOVES], x = 0;
                 int m = legal_moves(&s, moves);
                 if (m > 1) {
-                    chances(net, &s, moves, m, p);
+                    player_chances(net, people, &s, moves, m, p);
                     for (int j = 0; j < m; j++)
                         if (moves[j].card == past[i].card && moves[j].takes == past[i].takes) x = p[j];
                     sum += log((1 - slack[seat]) * x + slack[seat] / m + 1e-9);
@@ -229,7 +292,7 @@ void guess(const Net *net, const int8_t *known, int me, int leader, int t, const
 
 /* Play every option to the end, once for each of `count` guessed deals.
  * points[count][n]: result for the team of the player to move. */
-void play_out(const Net *net, const int8_t *hands, int leader, int t, const Move *past, const Move *first, int n,
+void play_out(const Net *net, const People *people, const int8_t *hands, int leader, int t, const Move *past, const Move *first, int n,
               uint64_t seed, int count, float *points) {
     for (int g = 0; g < count; g++) {
         State start;
@@ -244,7 +307,7 @@ void play_out(const Net *net, const int8_t *hands, int leader, int t, const Move
                 float p[MAX_MOVES];
                 int m = legal_moves(&s, moves), pick = 0;
                 if (m > 1) {
-                    chances(net, &s, moves, m, p);
+                    player_chances(net, people, &s, moves, m, p);
                     double u = uniform(&seed);
                     for (pick = 0; pick < m - 1; pick++)
                         if ((u -= p[pick]) < 0) break;

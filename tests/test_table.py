@@ -167,6 +167,7 @@ def test_flags_are_saved(net, tmp_path):
     while not table.deal_over:
         table.play(0, table.view(0)["options"][0]["action"], len(table.moves))
     table.flag(0, 1, 5, "first")
+    assert table.finished[0]["advised"] == []
     table.flag(0, 1, 5, "better note")
     assert json.loads((tmp_path / "m.json").read_text())["flags"] == [
         {"deal": 1, "move": 5, "note": "better note", "by": "me"}

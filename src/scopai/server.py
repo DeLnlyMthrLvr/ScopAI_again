@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import people
 from .models import BASELINES, load
 from .table import Seat, Table
 from .think import Thinker
@@ -119,7 +120,8 @@ class Shared:
         with self.lock:
             if spec not in self.thinkers:
                 model = self.model(spec)
-                self.thinkers[spec] = Thinker(model.params) if model.is_network else None
+                weights = people.load(self.games.parent / "people.json") if self.games else people.WEIGHTS
+                self.thinkers[spec] = Thinker(model.params, weights) if model.is_network else None
             return self.thinkers[spec]
 
     def log(self, *words):
@@ -145,7 +147,7 @@ class Room:
         self.players = [None] * 4  # who plays the current match
         self.models = [self.specs[0]] * 4
         self.target, self.best_move = 21, False
-        self.think = False  # computers think before they play
+        self.think = True  # computers think before they play; dev mode can turn it off
         self.lock = threading.RLock()
 
     def seat_of(self, key):
@@ -153,6 +155,17 @@ class Room:
             if p and secrets.compare_digest(p.key.encode(), str(key or "").encode()):
                 return seat
         raise PermissionError("join the table first")
+
+    def _thinker(self, spec):
+        """None where thinking is off or this computer cannot do it: then the network plays alone."""
+        if not self.think:
+            return None
+        try:
+            return self.shared.thinker(spec)
+        except RuntimeError as error:
+            self.log(f"playing without thinking: {error}")
+            self.think = False
+            return None
 
     def _let_think(self, table):
         """Runs beside the server, so that phones get their answers meanwhile."""
@@ -291,7 +304,7 @@ class Room:
             else:
                 number = 1 + self.people[:i].count(None)
                 spec = self.models[i] if dev else self.specs[0]
-                thinker = self.shared.thinker(spec) if dev and self.think else None
+                thinker = self._thinker(spec)
                 chosen.append(Seat(f"AI {number}" if computers > 1 else "AI", self.shared.model(spec, dev and self.best_move), thinker))
         save_to = None
         if self.shared.games:
@@ -452,7 +465,7 @@ def _handler(house):
         if path == "/api/review":
             return room.at_table(seat).review(int(data["deal"]), me.dev)
         if path == "/api/play":
-            room.at_table(seat).play(seat, int(data["action"]), int(data["t"]))
+            room.at_table(seat).play(seat, int(data["action"]), int(data["t"]), bool(data.get("advised")))
         elif path == "/api/next":
             room.at_table(seat).next_deal(seat)
         elif path == "/api/flag":

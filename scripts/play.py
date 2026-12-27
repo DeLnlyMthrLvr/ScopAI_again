@@ -63,6 +63,10 @@ def main():
     except OSError as error:
         raise SystemExit(f"Cannot use port {args.port} ({error.strerror}). Is a game already running? Try --port 8422.")
     print(f"Dev code: {known['code']}", flush=True)
+    try:  # now, so that the first deal does not have to wait
+        house.shared.thinker(house.shared.specs[0])
+    except RuntimeError as error:
+        print(f"The AI plays without thinking first: {error}")
     print(f"On this computer: {server.address}")
     if args.url or args.lan:
         print(f"On phones: {house.shared.address}")

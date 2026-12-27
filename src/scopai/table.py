@@ -56,7 +56,7 @@ class Table:
 
     def _deal(self):
         self.start = self.state = _new_deal(self._key(), self.leader)
-        self.actions, self.moves, self.ready, self.thoughts = [], [], set(), {}
+        self.actions, self.moves, self.ready, self.thoughts, self.advised = [], [], set(), {}, []
         self._play_on()
 
     @property
@@ -115,10 +115,10 @@ class Table:
         It gets the cards as this seat knows them; the real ones stay here."""
         seat, actions = self.thinking, list(self.actions)
         known = think.known_to(seat, self.start.where, actions)
-        slack = [think.AI_SLACK if s.model else think.PERSON_SLACK for s in self.seats]
+        persons = [not s.model for s in self.seats]
         seed = int(jax.random.randint(self._key(), (), 0, 2**31 - 1))
         mark = (len(self.finished), len(actions))
-        return mark, partial(self.seats[seat].thinker.think, known, self.leader, actions, seed, slack)
+        return mark, partial(self.seats[seat].thinker.think, known, self.leader, actions, seed, persons)
 
     def answer(self, mark, thought):
         """Play what came out of `question`. None: thinking failed, play without it."""
@@ -174,6 +174,7 @@ class Table:
                 "total": total,
                 "score": list(self.score),
                 "piles": [replay.ids(where == engine.CAPTURED + t) for t in (0, 1)],
+                "advised": self.advised,  # moves that people made with suggestions on screen
                 "thoughts": self.thoughts,  # move number: where thinking changed the network's choice
             }
         )
@@ -192,13 +193,15 @@ class Table:
 
     # --- what people do -----------------------------------------------------
 
-    def play(self, seat, action, t):
+    def play(self, seat, action, t, advised=False):
         """A person plays. `t` is the number of cards already played, so that a
-        click sent twice cannot play two cards."""
+        click sent twice cannot play two cards. `advised`: suggestions were on screen."""
         if seat != self.turn or t != len(self.actions):
             raise ValueError("it is not your turn")
         if not (0 <= action < len(ACTION_KIND) and bool(_legal(self.state)[action])):
             raise ValueError("that move is not legal")
+        if advised:
+            self.advised.append(t + 1)
         self._apply(action)
         self._play_on()
 

@@ -157,3 +157,29 @@ def test_server_answers_while_the_computer_thinks(thinker, tmp_path, monkeypatch
                 room.table.play(seat, view["options"][0]["action"], len(view["moves"]))
                 room.wake()
     assert isinstance(room.table, Table) and room.table.finished[0]["actions"]
+
+
+def test_thinking_is_the_default(thinker, tmp_path, monkeypatch):
+    from scopai import server
+    from scopai.models import from_params
+
+    def deal():
+        room = server.Room(server.Shared(["net"], tmp_path / "games", "0042"), "KXRT")
+        room.shared.loaded["net", False] = from_params(PARAMS, "net")
+        room.join("Anna")
+        return room
+
+    room = deal()  # nobody has dev mode on
+    room.start()
+    assert [bool(s.thinker) for s in room.table.seats] == [False, True, True, True]
+
+    def no_compiler(*args):
+        raise RuntimeError("no C compiler")
+
+    monkeypatch.setattr(server, "Thinker", no_compiler)
+    room = deal()
+    room.start()  # plays all the same
+    assert not any(s.thinker for s in room.table.seats) and not room.think
+    room.set_dev(0, True, "0042")
+    with pytest.raises(ValueError):
+        room.set_up(0, {"think": True})

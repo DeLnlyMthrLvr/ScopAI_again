@@ -26,18 +26,32 @@ Made for iPhones held upright. Everybody opens the same address and writes a nam
 
 Somebody who closed the page gets the seat back with the same code and name, also in the middle of a match. That works for anybody who types the name of a person who is away, so share the address only with people you trust. After a restart of the game, open pages sit down at their table again by themselves, but a match in progress is lost. With `--lan`, use a network you trust, because the connection is not encrypted.
 
-**Normal mode** shows the game and, on your turn, what the AI would play with your cards. This uses only what you can know, so it also works with friends at the table. Each person can turn Suggestions off in the menu. The first model on offer plays.
+**Normal mode** shows the game and, on your turn, what the AI would play with your cards. This uses only what you can know, so it also works with friends at the table. Each person can turn Suggestions on in the menu; they are off at first. The first model on offer plays.
+
+**The AI thinks before it plays:** it guesses the hidden cards from what everybody played and tries every move to the end (`think.py`), about a second per card. It expects computers to play like the network and people to play like people: `people.py` holds a small model of that, fitted to saved games. Gain in points per deal, in simulation: about +1.3 for one AI among AIs, +1.5 for a pair of AIs against two people-like players (+0.1 when it took people for computers). This needs a C compiler (on a Mac: `xcode-select --install`); without one the network plays alone. "Suggested" shows the network alone, without thinking.
 
 **Dev mode** (menu, then the 4-digit code) adds:
 - the choice of model for each AI seat, and whether it mixes its moves or always plays the likeliest;
 - looking back at a deal with the chance the model gave to each move, and Flag to mark a strange move with a note;
-- **AI thinks before it plays:** it guesses the hidden cards from what everybody played and tries every move to the end (`think.py`). About +1.3 points per deal for one AI among AIs; no measured gain among simple players, because it expects others to play like itself. Needs a C compiler (on a Mac: `xcode-select --install`). Looking back, "Thinking +0.9" marks a card that thinking changed, with the expected gain;
+- a switch to turn thinking off;
+- looking back, "Thinking +0.9" marks a card that thinking changed, with the expected gain;
 - a small chart above your cards with the chance the model gives to each of them;
 - all hands open and the cards already played, only while you are alone with the AI. The server refuses them when another person is at the table.
 
-Finished deals and flags are saved in `runs/games`. Connection problems are noted in `runs/game.log`, with names but without codes or cards. If W&B looks in the wrong account, give the full name: `wandb:ENTITY/scopai/checkpoint-RUN_ID:latest`. Checkpoints are Python pickles, which can run code when opened, so load only your own.
+Finished deals and flags are saved in `runs/games`. After more matches with people, `python scripts/fit_people.py --model FILE` learns from them how people play and writes `runs/people.json`, which the next game uses. Moves made with Suggestions on do not count, because they may be the AI's. Connection problems are noted in `runs/game.log`, with names but without codes or cards. If W&B looks in the wrong account, give the full name: `wandb:ENTITY/scopai/checkpoint-RUN_ID:latest`. Checkpoints are Python pickles, which can run code when opened, so load only your own.
 
 ## Test trained models
+
+### The exam
+
+```
+python scripts/exam.py runs/main1 runs/mixed careful     # points given away per decision, lower is better
+python scripts/exam.py --think runs/main1                # the same network when it thinks first
+```
+
+300 fixed positions, half from saved games and half from simulated tables. In each, the value of every move was calculated by guessing the hidden cards 40,000 times and playing every move out 1,500 times. The mark is how much worse a player's choice is than the best move, on average. It is a coarse test: it separates networks (about 0.27) from simple players (careful 0.48, random 1.02), but its error of 0.02 to 0.03 hides differences between good networks. It rates the 18-minute speed test like main1, which is 0.5 to 1 point per deal better. For those use `eval/people`, `eval/partner` and `eval/rival`. The values are estimates made with one network (the judge), so they lean a little towards its way of playing. `--build 300 --judge MODEL` makes a new exam.
+
+### Whole games
 
 ```
 python scripts/analyse.py runs/main1 runs/main2 careful     # everyone against everyone
@@ -70,11 +84,14 @@ python scripts/analyse.py --history wandb:RUN_ID --wandb    # the same, drawn in
 | `src/scopai/evaluate.py` | Plays any mix of players, each deal twice with teams swapped |
 | `src/scopai/endgame.py` | Exact solver for the last two tricks |
 | `src/scopai/ppo.py` | Network and PPO self-play |
+| `src/scopai/exam.py`, `exam.json`, `scripts/exam.py` | Fixed positions with the calculated value of every move |
+| `src/scopai/mixed.py` | Tables with people, the earlier network and the one in training |
 | `src/scopai/models.py` | Loads a player from a name, a checkpoint or W&B |
 | `src/scopai/stats.py` | What happens in the games: scopas, aces, openings, matches |
 | `src/scopai/replay.py`, `replay.html` | Page to step through games move by move |
 | `src/scopai/table.py` | One match with people and computer players |
 | `src/scopai/think.py`, `think.c` | Guess the hidden cards and play every move out |
+| `src/scopai/people.py`, `scripts/fit_people.py` | How people play, learned from saved games |
 | `src/scopai/server.py`, `game.html` | The same match in the browser |
 | `scripts/play.py` | Starts a game in the browser |
 | `scripts/analyse.py` | Plays trained models against each other and reports how they play |
@@ -134,6 +151,22 @@ Without `--wandb` only the main numbers are printed. On a machine without intern
 | `train/kl`, `train/clip_fraction` | How much each update changes the policy. Spikes mean unstable training. |
 | `train/value_loss`, `train/grad_norm` | Critic error and gradient size. |
 | `speed/deals_per_second` | Training speed, without evaluation time. The first value includes compiling. |
+
+### At tables with people
+
+```
+python scripts/train.py --out runs/mixed --mixed --start-from wandb:RUN_ID --lr 2e-4 --entropy 0.005 --critic-first 100 --wandb
+```
+
+`--mixed` continues from an earlier network and mixes the tables: self-play, two simulated people as opponents, a person as partner, and the earlier network as opponent (`mixed.py`). Every simulated person plays a little differently. Three numbers count, always measured on the same deals:
+
+| Measure | Table |
+|---|---|
+| `eval/people` | two AIs against two people |
+| `eval/partner` | an AI with a person as partner, against two of the earlier AI |
+| `eval/rival` | two AIs against two of the earlier AI |
+
+`gain/...` is the same minus what the earlier network gets, so 0 means no progress. `eval/exam` is the mark in the exam below, lower is better. The people are simulated: a gain here is a good sign for games with real people, not a proof. `--must-gain 0.2 --by 1` stops the run after an hour if the gain against people is below 0.2.
 
 Every checkpoint is also uploaded to Weights & Biases, so it survives the rented machine. Use `--no-upload` to keep checkpoints local.
 

@@ -27,6 +27,8 @@ class Config(NamedTuple):
     lam: float = 0.95
     entropy: float = 0.02  # falls linearly to entropy_end
     entropy_end: float = 0.002
+    critic_first: int = 0  # updates in which only the critic learns, after --start-from
+    mixed: bool = False  # play at tables with other kinds of players, see mixed.py
 
 
 # --- network ----------------------------------------------------------------
@@ -55,7 +57,9 @@ def actor_features(obs: engine.Observation):
     ).astype(jnp.float32)
 
 
-def critic_features(state: engine.State):
+def critic_features(state: engine.State, kinds=None):
+    """kinds: who sits where, for mixed tables (LEARNER = 0 needs no mark)."""
+    who = [] if kinds is None else [kinds == 1, kinds == 2]
     return jnp.concatenate(
         [
             jax.nn.one_hot(state.where, 7).ravel(),
@@ -63,6 +67,7 @@ def critic_features(state: engine.State):
             jax.nn.one_hot(state.last_capture, 2),
             state.scopas / 5.0,
             state.t[None] / 40.0,
+            *who,
         ]
     ).astype(jnp.float32)
 
@@ -79,10 +84,10 @@ def _mlp(layers, x):
     return x
 
 
-def init_params(key, width):
+def init_params(key, width, mixed=False):
     state = engine.new_deal(jax.random.PRNGKey(0))
     n_actor = actor_features(engine.observe(state, 0)).shape[0]
-    n_critic = critic_features(state).shape[0]
+    n_critic = critic_features(state, jnp.zeros(4, jnp.int32) if mixed else None).shape[0]
     k = jax.random.split(key, 9)
     init = jax.nn.initializers.normal(0.01)
     return {
@@ -118,22 +123,33 @@ class Batch(NamedTuple):
     logp: jax.Array
     advantage: jax.Array
     target: jax.Array
+    mine: jax.Array  # 1 for moves of the network in training, 0 for those of others
 
 
-def _rollout(params, key, start: Callable, cfg: Config):
+def _rollout(params, key, start: Callable, cfg: Config, others=None):
     k0, k1 = jax.random.split(key)
+    kinds = None
+    if others is not None:
+        from . import mixed
+
+        k_table, k_people, k1 = jax.random.split(k1, 3)
+        kinds, people = mixed.draw_table(k_table), mixed.draw_people(k_people, others)
 
     def turn(state, key):
         seat = engine.current_seat(state)
         legal = engine.legal_actions(state)
-        actor_in, critic_in = actor_features(engine.observe(state, seat)), critic_features(state)
-        logp = _log_policy(params, actor_in, legal)
+        obs = engine.observe(state, seat)
+        actor_in, critic_in = actor_features(obs), critic_features(state, kinds)
+        logp, mine = _log_policy(params, actor_in, legal), jnp.float32(1.0)
+        if others is not None:
+            mine = (kinds[seat] == mixed.LEARNER).astype(jnp.float32)
+            logp = jnp.where(mine > 0, logp, mixed.other_log_policy(others, kinds[seat], people[seat], obs, legal))
         action = jax.random.categorical(key, logp)
         value = _mlp(params["critic"], critic_in)[0]
         sign = 1 - 2 * (seat % 2)
-        return engine.step(state, action), (actor_in, critic_in, legal, action, logp[action], value, sign)
+        return engine.step(state, action), (actor_in, critic_in, legal, action, logp[action], value, sign, mine)
 
-    end, (actor_in, critic_in, legal, actions, logps, values, sign) = jax.lax.scan(turn, start(k0), jax.random.split(k1, cfg.steps))
+    end, (actor_in, critic_in, legal, actions, logps, values, sign, mine) = jax.lax.scan(turn, start(k0), jax.random.split(k1, cfg.steps))
     total = engine.points(end).total
     final = (total[0] - total[1]) / REWARD_SCALE
     deltas = jnp.append(values[1:], final) - values
@@ -143,10 +159,10 @@ def _rollout(params, key, start: Callable, cfg: Config):
         return acc, acc
 
     _, gae = jax.lax.scan(back, 0.0, deltas, reverse=True)
-    return Batch(actor_in, critic_in, legal, actions, logps, gae * sign, gae + values)
+    return Batch(actor_in, critic_in, legal, actions, logps, gae * sign, gae + values, mine)
 
 
-def _loss(params, batch: Batch, entropy_weight, cfg: Config):
+def _loss(params, batch: Batch, entropy_weight, actor_on, cfg: Config):
     def one(actor_in, legal, action):
         logp = _log_policy(params, actor_in, legal)
         entropy = -jnp.sum(jnp.where(legal, jnp.exp(logp) * logp, 0.0))
@@ -154,18 +170,23 @@ def _loss(params, batch: Batch, entropy_weight, cfg: Config):
 
     logp, entropy = jax.vmap(one)(batch.actor_in, batch.legal, batch.action)
     value = _mlp(params["critic"], batch.critic_in)[:, 0]
-    adv = batch.advantage / (batch.advantage.std() + 1e-8)
+    mine = batch.mine / jnp.maximum(batch.mine.sum(), 1.0)  # others do not teach the actor
+
+    def mean(x):
+        return (x * mine).sum()
+
+    adv = batch.advantage / (jnp.sqrt(mean(jnp.square(batch.advantage - mean(batch.advantage)))) + 1e-8)
     ratio = jnp.exp(logp - batch.logp)
-    gain = jnp.minimum(ratio * adv, jnp.clip(ratio, 1 - cfg.clip, 1 + cfg.clip) * adv).mean()
+    gain = mean(jnp.minimum(ratio * adv, jnp.clip(ratio, 1 - cfg.clip, 1 + cfg.clip) * adv))
     value_loss = jnp.square(value - batch.target).mean()
     info = {
-        "entropy": entropy.mean(),
+        "entropy": mean(entropy),
         "value_loss": value_loss,
         "explained_variance": 1 - jnp.var(batch.target - value) / (jnp.var(batch.target) + 1e-8),
-        "kl": (ratio - 1 - (logp - batch.logp)).mean(),  # how far the policy moved
-        "clip_fraction": (jnp.abs(ratio - 1) > cfg.clip).mean(),
+        "kl": mean(ratio - 1 - (logp - batch.logp)),  # how far the policy moved
+        "clip_fraction": mean(jnp.abs(ratio - 1) > cfg.clip),
     }
-    return -gain + 0.5 * value_loss - entropy_weight * entropy.mean(), info
+    return 0.5 * value_loss - actor_on * (gain + entropy_weight * mean(entropy)), info
 
 
 class TrainState(NamedTuple):
@@ -177,28 +198,54 @@ class TrainState(NamedTuple):
     update: int
 
 
-def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=50, progress=None, resume=None):
+def _optimizer():
+    return optax.chain(optax.clip_by_global_norm(0.5), optax.scale_by_adam())
+
+
+def fresh_state(key, cfg: Config):
+    key, k = jax.random.split(key)
+    params = init_params(k, cfg.width, cfg.mixed)
+    return TrainState(params, _optimizer().init(params), key, 0)
+
+
+def continue_from(state: TrainState, key, cfg: Config):
+    """Start a new run from the network of an earlier one. If the critic had fewer
+    inputs, the weights of the new ones start at zero."""
+
+    def fit(old, new):
+        old, extra = jnp.asarray(old), new.shape[0] - old.shape[0] if new.ndim else 0
+        if extra < 0 or old.shape[1:] != new.shape[1:]:
+            raise ValueError(f"cannot continue: shape {old.shape} does not fit {new.shape}")
+        return jnp.concatenate([old, jnp.zeros((extra,) + old.shape[1:], old.dtype)]) if extra else old
+
+    new = fresh_state(key, cfg)
+    if state.params["actor"][0]["w"].shape != new.params["actor"][0]["w"].shape:
+        raise ValueError("cannot continue: the actor has another size")
+    params, opt_state = jax.tree.map(fit, (state.params, state.opt_state), (new.params, new.opt_state))
+    return TrainState(params, opt_state, new.key, 0)
+
+
+def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=50, progress=None, resume=None, others=None):
     """Self-play training. start(key) returns the state an episode begins from.
 
     callback(state, info) runs every `every` updates and after the last one;
     info holds the training measures of that update. progress(update) gives the
     finished fraction of the run, which lowers the learning rate and entropy.
     It defaults to update / updates; pass a clock to train for a fixed time.
-    Pass a TrainState as resume to continue an earlier run.
+    Pass a TrainState as resume to continue an earlier run. others: the players that
+    do not learn, for cfg.mixed (see mixed.others).
     """
+    if cfg.mixed != (others is not None):
+        raise ValueError("mixed tables need others, and only they do")
     progress = progress or (lambda update: update / updates)
-    opt = optax.chain(optax.clip_by_global_norm(0.5), optax.scale_by_adam())
-    if resume is None:
-        key, k = jax.random.split(key)
-        params = init_params(k, cfg.width)
-        resume = TrainState(params, opt.init(params), key, 0)
-    state = resume
+    opt = _optimizer()
+    state = fresh_state(key, cfg) if resume is None else resume
 
     @jax.jit
-    def update(params, opt_state, key, done):
+    def update(params, opt_state, key, done, actor_on, others):
         k_roll, k_perm = jax.random.split(key)
         keys = jax.random.split(k_roll, cfg.envs)
-        batch = jax.vmap(lambda k: _rollout(params, k, start, cfg))(keys)
+        batch = jax.vmap(lambda k: _rollout(params, k, start, cfg, others))(keys)
         batch = jax.tree.map(lambda x: x.reshape((-1,) + x.shape[2:]), batch)
         weight = cfg.entropy + (cfg.entropy_end - cfg.entropy) * done
         lr = cfg.lr * (1 - 0.98 * done)
@@ -207,7 +254,7 @@ def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=
         def minibatch(carry, idx):
             params, opt_state = carry
             part = jax.tree.map(lambda x: x[idx], batch)
-            grads, info = jax.grad(_loss, has_aux=True)(params, part, weight, cfg)
+            grads, info = jax.grad(_loss, has_aux=True)(params, part, weight, actor_on, cfg)
             info["grad_norm"] = optax.global_norm(grads)
             change, opt_state = opt.update(grads, opt_state)
             params = jax.tree.map(lambda p, c: p - lr * c, params, change)
@@ -220,7 +267,7 @@ def train(key, start: Callable, cfg: Config, updates: int, callback=None, every=
     done = progress(state.update)
     while state.update < updates and done < 1:
         key, k = jax.random.split(state.key)
-        params, opt_state, info = update(state.params, state.opt_state, k, done)
+        params, opt_state, info = update(state.params, state.opt_state, k, done, float(state.update >= cfg.critic_first), others)
         state = TrainState(params, opt_state, key, state.update + 1)
         done = progress(state.update)
         if callback and (state.update % every == 0 or state.update == updates or done >= 1):

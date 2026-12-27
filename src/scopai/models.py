@@ -85,8 +85,13 @@ def load(spec, best_move=False):
     spec = str(spec)
     if spec in BASELINES:
         return BASELINES[spec]
-    if spec.startswith("wandb:"):
-        return _load_file(download(spec.removeprefix("wandb:")), best_move)
+    return _load_file(find(spec), best_move)
+
+
+def find(spec):
+    """The checkpoint file that `spec` means, downloaded if it is in W&B."""
+    if str(spec).startswith("wandb:"):
+        return download(str(spec).removeprefix("wandb:"))
     path = Path(spec).expanduser()
     if path.is_dir():
         files = checkpoints(path)
@@ -95,7 +100,7 @@ def load(spec, best_move=False):
         path = files[-1]
     if not path.is_file():
         raise FileNotFoundError(f"{spec} is not a baseline ({', '.join(BASELINES)}), a checkpoint or a folder")
-    return _load_file(path, best_move)
+    return path
 
 
 def checkpoints(folder):

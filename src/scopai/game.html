@@ -254,7 +254,7 @@ async function show(m,q){const d=el[m.card],r=rel(m.seat),team=m.seat%2,c=`var(-
  all.forEach(x=>el[x].style.opacity=0);const pl=$(team==room.you%2?'pu':'pt');pl.classList.remove('hit');pl.offsetWidth;pl.classList.add('hit')}
 
 // --- choosing and playing --------------------------------------------------
-let told='',hints=store.get('hints','1')=='1';
+let told='',hints=store.get('advice','0')=='1';
 const pct=p=>p>0&&p<.005?'<1%':Math.round(p*100)+'%';
 // One bar above each card in hand. A card that can be played in more than one way counts them together.
 function histogram(ch){const cs=G.fan||[],p={};for(const o of T.options)p[o.card]=(p[o.card]||0)+(ch[o.action]||0);const top=Math.max(...Object.values(p)),N=cs.length,f=fan(cs),w=Math.min(28,G.step-5);
@@ -273,7 +273,7 @@ function bar(){$('stage').classList.toggle('myturn',!!canPlay());const b=$('bar'
 function choose(c,quiet){if(pick===c)return;pick=c;if(!quiet)FX.pick();if(!moving)place(170);else{const f=fan(hand(room.you,shown));for(const x in f)if(!drag||x!=drag.c){time(el[x],170);put(el[x],f[x].x,f[x].y,f[x].s,f[x].rot,f[x].z)}}bar()}
 async function play(o){if(!canPlay())return;pending=true;const t=T.moves.length,c=o.card;bar();const p=spots([...table(shown),c])[c];if(!o.takes.length){el[c].classList.remove('mine');time(el[c],280);put(el[c],p.x,p.y,p.s,p.rot,30)}
  // If the answer gets lost, ask again: the number of cards played keeps one card from being played twice.
- let ok=false;for(let i=0;i<5&&!ok&&T&&T.moves.length==t;i++)try{await call('/api/play',{action:o.action,t},5000);ok=true}catch(e){if(e.known){if(!i)toast(cap(e.message));break}toast('Reconnecting...',2500);await wait(400);await poll()}
+ let ok=false;for(let i=0;i<5&&!ok&&T&&T.moves.length==t;i++)try{await call('/api/play',{action:o.action,t,advised:hints},5000);ok=true}catch(e){if(e.known){if(!i)toast(cap(e.message));break}toast('Reconnecting...',2500);await wait(400);await poll()}
  pending=false;pick=null;if(!T)return;if(!ok&&T.moves.length==t)place();run();bar()}
 const T0=$('touch'),pos=e=>{const b=$('app').getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
 function under(x){const f=G.fan||[];if(!f.length)return null;const i=Math.round((x-W/2)/G.step+(f.length-1)/2+(G.step<60?.32*(1-G.step/90):0));return f[Math.max(0,Math.min(f.length-1,i))]}
@@ -366,7 +366,7 @@ let sure=false;
 const DO={
  close:closeSheet,menu:()=>{sure=false;openSheet('menu')},result:()=>openSheet('result'),deals:()=>openSheet('deals'),name:()=>openSheet('name'),gone:()=>openSheet('gone'),flag:()=>openSheet('flag'),
  sound(){sound=!sound;store.set('sound',sound?'1':'0');refresh();if(sound)FX.lay()},
- hints(){hints=!hints;store.set('hints',hints?'1':'0');refresh();bar()},
+ hints(){hints=!hints;store.set('advice',hints?'1':'0');refresh();bar()},
  speed(v){store.set('speed',v);refresh()},
  async dev(){if(room.dev||room.unlocked){const on=!room.dev;await send('/api/dev',{on});refresh();if(T){build();if(!moving)place(200);bar()}else drawLobby();toast(on?'Dev mode on':'Dev mode off')}else{digits='';openSheet('pad')}},
  next:()=>send('/api/next'),again:()=>send('/api/start'),end:async()=>{await send('/api/end');closeSheet()},
