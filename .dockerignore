@@ -1,0 +1,10 @@
+# Only what the image needs. Everything else stays out, also runs/ with the games.
+*
+!docker/requirements.txt
+!models
+!scripts/dashboard.py
+!scripts/play.py
+!src
+**/__pycache__
+**/*.egg-info
+**/.DS_Store

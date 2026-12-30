@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--model", action="append", default=[], help="can be repeated")
     parser.add_argument("--runs", type=Path, default=Path("runs"), help="folder with training runs")
     parser.add_argument("--lan", action="store_true", help="let people on the same network join")
+    parser.add_argument("--host", help="address to listen on, for example 0.0.0.0 in a container")
     parser.add_argument("--url", help="address of a tunnel to this port; it can also be pasted in the page")
     parser.add_argument("--port", type=int, default=8421)
     parser.add_argument("--dev-code", help="set the 4 digits that open dev mode; kept for the next games")
@@ -59,7 +60,7 @@ def main():
         save_codes(private, known)
     house = House(specs, args.runs / "games", known["code"], known["secret"])
     try:
-        server = serve(house, "0.0.0.0" if args.lan else "127.0.0.1", args.port, address, args.url)
+        server = serve(house, args.host or ("0.0.0.0" if args.lan else "127.0.0.1"), args.port, address, args.url)
     except OSError as error:
         raise SystemExit(f"Cannot use port {args.port} ({error.strerror}). Is a game already running? Try --port 8422.")
     print(f"Dev code: {known['code']}", flush=True)

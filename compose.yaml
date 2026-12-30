@@ -1,0 +1,64 @@
+# The game, the private dashboard, and Caddy in front of both for HTTPS. See docker/README.md.
+services:
+  scopone:
+    build: .
+    image: scopone
+    command:
+      - --model=/models/${MODEL:-mixed1}
+      - --dev-code=${DEV_CODE:-}
+      - --url=https://${DOMAIN:-localhost}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8421}:8421" # only from the server itself
+    volumes:
+      - games:/data # finished deals, flags, dev code
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /cache:exec,mode=1777 # think.c, compiled at every start
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 512
+
+  dashboard:
+    image: scopone # built above
+    pull_policy: never
+    entrypoint: [python, scripts/dashboard.py, --runs=/data, --host=0.0.0.0]
+    command: []
+    environment:
+      DASHBOARD_PASSWORD_HASH: ${DASHBOARD_PASSWORD_HASH:-}
+    restart: unless-stopped
+    depends_on: [scopone]
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8422}:8422"
+    volumes:
+      - games:/data:ro # reads the games, can never change them
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 256
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 8422), 4)"]
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    restart: unless-stopped
+    depends_on: [scopone, dashboard]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy:/config
+
+volumes:
+  games:
+  certificates:
+  caddy:

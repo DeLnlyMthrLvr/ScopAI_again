@@ -9,7 +9,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2{line-height:1.05;margin:0;font-weight:800}h1{font-size:clamp(30px,4vw,40px)}h2{font-size:25px}
-p{margin:0}button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:var(--felt);padding:6px 14px}
+p{margin:0}a{color:var(--gold);display:inline-block;padding:10px 0}button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:0;border-radius:8px;background:var(--felt);padding:6px 14px}
 button:hover{background:#8b2d44}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .on,.on:hover{background:var(--gold);color:var(--black);font-weight:700}
 .wrap{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,36px)}
@@ -38,7 +38,7 @@ header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-cont
 @media(max-width:560px){#board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"n n" "t t" "w e" "s s";padding:12px}.c{width:36px}#table{min-height:170px}}
 </style>
 <div class="wrap">
-<header><h1>Scopone replays</h1><div id="games" role="group" aria-label="Choose a game"></div></header>
+<!--BACK--><header><h1>Scopone replays</h1><div id="games" role="group" aria-label="Choose a game"></div></header>
 <div id="main">
 <section aria-label="Card table"><div id="board"></div>
 <div id="nav"><button id="first">Start</button><button id="prev">Back</button><button id="next" class="on">Next card</button><button id="play">Play</button><input id="slide" type="range" min="0" max="40" value="0" aria-label="Move number"></div>
@@ -65,7 +65,7 @@ td b{font-size:22px;line-height:1;margin-right:8px}tr.sum td,tr.sum th{border:0;
 #table{min-height:150px;gap:6px}#table .c{width:38px;height:50px;font-size:19px}#table .c i{font-size:16px}#table .row{margin-top:4px!important}
 #say{font-size:18px;line-height:1.3;margin:0 4px 8px;min-height:92px}#say span{font-size:15px}
 #nav{position:sticky;bottom:0;background:var(--bg);padding:8px 0;margin-top:0;display:grid;grid-template-columns:1fr 1fr 2fr;order:3}#nav input{grid-column:1/-1;grid-row:1;width:100%;height:28px}#say{order:-1}#table>div:first-child:not(:last-child)>small{display:none}#play{display:none}
-section{display:flex;flex-direction:column}#log{height:260px}}
+section{display:flex;flex-direction:column}#games{flex-wrap:nowrap;overflow-x:auto}#games button{flex:none}#log{height:260px}}
 </style>
 <script>{
 const G=/*GAMES*/[];
@@ -88,6 +88,7 @@ const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
  if(i==39&&m.captures&&!m.leftovers.length&&rk(c)!=1)out.push('Takes the last cards, but the last play never counts as scopa.');
  if(i==39&&m.leftovers.length)out.push(`Left on the table: ${list(m.leftovers)}. They go to team ${'AB'[m.leftovers_to]}, the last to capture.`);
  if(rk(c)==1&&tab.length)out.push('An ace never counts as scopa.');
+ out.push(...(m.notes||[]).map(x=>`<strong>${esc(x)}</strong>`));
  const o=m.options.filter(x=>x[0]!=c||x[1].join()!=t.join());
  if(m.chances&&m.options.length>1){const p=m.options.map((x,k)=>[x,m.chances[k]]).sort((x,y)=>y[1]-x[1]),f=p.filter((x,k)=>k<4&&x[1]>=.005);
   out.push(`<strong>${esc(m.model)} would play:</strong> `+f.map(([x,q])=>`${show(x)} ${Math.round(q*100)}%`).join(', ')+'.')}
@@ -122,7 +123,7 @@ const RULES=[['A card takes several cards that add up to it',(g,m,i,t)=>rk(m.mov
 $('rules').innerHTML=RULES.map(([name,f])=>{const h=G.flatMap((g,a)=>g.moves.flatMap((m,i)=>f(g,m,i,at(g,i,4))?[[a,i+1]]:[]));
  const pick=[];G.forEach((_,a)=>pick.push(...h.filter(x=>x[0]==a).slice(0,2)));
  return`<div><p>${name}</p>${pick.slice(0,4).map(([a,b])=>`<button data-g="${a}" data-n="${b}">Game ${a+1}, move ${b}</button>`).join('')||'Not in these games'}</div>`}).join('');
-$('games').innerHTML=G.map((g,i)=>`<button data-g="${i}">${i+1}. ${esc(g.title)}</button>`).join('');
+$('games').innerHTML=G.map((g,i)=>`<button data-g="${i}">${g.title.startsWith('Deal ')?'':i+1+'. '}${esc(g.title)}</button>`).join('');
 const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
 const go=(a,b)=>{const ch=a!=gi;gi=a;n=Math.max(0,Math.min(40,b));draw();if(ch)count();if(n==40&&timer)stop()};
 $('games').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.g,0)}};

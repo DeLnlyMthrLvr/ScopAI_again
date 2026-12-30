@@ -1,0 +1,10 @@
+# Caddy gets the certificate for this name by itself and keeps it up to date.
+{$DOMAIN} {
+	encode
+	handle /dashboard* {
+		reverse_proxy dashboard:8422
+	}
+	handle {
+		reverse_proxy scopone:8421
+	}
+}
