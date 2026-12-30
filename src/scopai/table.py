@@ -189,7 +189,9 @@ class Table:
         data["flags"] = self.flags
         path = Path(self.save_to)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data), encoding="utf-8")
+        part = path.with_suffix(".part")  # so that nobody ever reads half a file
+        part.write_text(json.dumps(data), encoding="utf-8")
+        part.replace(path)
 
     # --- what people do -----------------------------------------------------
 

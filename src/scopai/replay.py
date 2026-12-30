@@ -83,7 +83,9 @@ def play(a, b, seed):
     return record(start, actions, [m.name for m in models], models)
 
 
-def page(games):
+def page(games, back=None):
+    """A complete page. `back` is the address of a page to return to."""
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
     data = json.dumps(games, separators=(",", ":")).replace("<", "\\u003c")  # names cannot close the script
+    template = template.replace("<!--BACK-->", f'<a href="{back}">All matches</a>' if back else "")
     return template.replace("/*GAMES*/[]", data)

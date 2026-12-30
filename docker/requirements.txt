@@ -1,0 +1,9 @@
+# The versions the game was tested with. Same as in pyproject.toml, but pinned.
+absl-py==2.5.1
+jax==0.12.2
+jaxlib==0.12.2
+ml_dtypes==0.7.0
+numpy==2.5.3
+opt_einsum==3.4.0
+optax==0.2.9
+scipy==1.18.1

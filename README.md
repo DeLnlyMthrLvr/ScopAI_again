@@ -24,6 +24,8 @@ Made for iPhones held upright. Everybody opens the same address and writes a nam
 
 **Friends elsewhere, with VS Code:** start the game, open the Ports view, choose "Forward a Port" and enter 8421. Right-click the port and set Port Visibility to Public, otherwise friends must sign in with your GitHub account. Share the forwarded address; the Invite button at a table sends a link with its match code. The first time, friends see a Microsoft warning page and press Continue.
 
+**On a server:** `docker compose up -d --build` runs the game with HTTPS on your own domain, and a private dashboard to replay and download the saved games, see [docker/README.md](docker/README.md).
+
 Somebody who closed the page gets the seat back with the same code and name, also in the middle of a match. That works for anybody who types the name of a person who is away, so share the address only with people you trust. After a restart of the game, open pages sit down at their table again by themselves, but a match in progress is lost. With `--lan`, use a network you trust, because the connection is not encrypted.
 
 **Normal mode** shows the game and, on your turn, what the AI would play with your cards. This uses only what you can know, so it also works with friends at the table. Each person can turn Suggestions on in the menu; they are off at first. The first model on offer plays.
@@ -94,6 +96,8 @@ python scripts/analyse.py --history wandb:RUN_ID --wandb    # the same, drawn in
 | `src/scopai/people.py`, `scripts/fit_people.py` | How people play, learned from saved games |
 | `src/scopai/server.py`, `game.html` | The same match in the browser |
 | `scripts/play.py` | Starts a game in the browser |
+| `src/scopai/dashboard.py`, `dashboard.html`, `scripts/dashboard.py` | Private page with the saved games |
+| `Dockerfile`, `compose.yaml`, `docker/` | The game on a server |
 | `scripts/analyse.py` | Plays trained models against each other and reports how they play |
 | `scripts/replay.py` | Writes a replay page for chosen players |
 | `scripts/train.py` | Trains on the full game, saves checkpoints |
