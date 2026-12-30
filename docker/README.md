@@ -41,6 +41,8 @@ python scripts/dashboard.py --new-password
 
 Keep the password, and put the printed `DASHBOARD_PASSWORD_HASH=...` line in `.env` on the server, then `docker compose up -d`. The hash does not reveal the password, so somebody else can run the server for you. Any user name works. Without a hash the dashboard stays closed.
 
+**Behind a login of your own** (Authelia, a VPN): such a login can reject the dashboard's password as its own. Set `DASHBOARD_PASSWORD_HASH=none` to switch the password off. Then everybody who can reach port 8422 or `/dashboard` sees all games, so make sure that no public address leads there. The bundled Caddy does make it public.
+
 Fetch all games from anywhere and add them to those on your computer (curl asks for the password):
 
 ```

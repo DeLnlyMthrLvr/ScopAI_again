@@ -1,7 +1,8 @@
 """Private page about the saved games: how many there are, replays and a download.
 
 It runs apart from the game and only reads the files that the game writes. Every
-request needs the password. The server knows only a hash of it, so whoever runs the
+request needs the password, unless it is switched off because another login stands
+in front. The server knows only a hash of it, so whoever runs the
 server cannot look it up there. No cookies and no forms: the browser asks for the
 password and sends it along (HTTP Basic), so use it only behind HTTPS.
 """

@@ -4,6 +4,7 @@
     python scripts/dashboard.py --new-password    # make a password for the server
 
 On a server it needs the hash that --new-password prints, in DASHBOARD_PASSWORD_HASH.
+The word "none" there opens it without a password: only behind a login of your own.
 """
 import argparse
 import os
@@ -27,12 +28,15 @@ def main():
         print(f"Line for the .env file on the server:\n\n  DASHBOARD_PASSWORD_HASH={mark}\n")
         return
     mark = os.environ.get("DASHBOARD_PASSWORD_HASH", "").strip()
-    if mark and not re.fullmatch("[0-9a-f]{64}", mark):
+    if mark not in ("", "none") and not re.fullmatch("[0-9a-f]{64}", mark):
         parser.error("DASHBOARD_PASSWORD_HASH is not a hash made by --new-password")
     here_only = args.host == "127.0.0.1"
-    server = serve(args.runs / "games", mark or (None if here_only else ""), args.host, args.port)
-    if not mark:
-        print("No password: open to this computer only" if here_only else "Closed: DASHBOARD_PASSWORD_HASH is not set")
+    is_open = mark == "none" or (here_only and not mark)
+    server = serve(args.runs / "games", None if is_open else mark, args.host, args.port)
+    if is_open:
+        print("No password: open to " + ("this computer only" if here_only else "everybody who can reach it"))
+    elif not mark:
+        print("Closed: DASHBOARD_PASSWORD_HASH is not set")
     print(f"Dashboard: http://{args.host}:{args.port}{ROOT}", flush=True)
     try:
         server.serve_forever()
