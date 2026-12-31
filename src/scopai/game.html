@@ -4,19 +4,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1018"><meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Scopone">
+<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Scopone">
 <link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png">
 <style>
 :root{color-scheme:dark;--night:#0b1018;--ink:#141a26;--raise:#1d2635;--line:#ffffff1c;--text:#f4f1ea;--mute:#98a3b5;--us:#ffb454;--them:#62c6e6;--paper:#fbf6ec;--red:#d6333d;--coin:#c97a12;--ok:#7fd6a0;
---top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.22,.9,.28,1)}
+--top:calc(env(safe-area-inset-top,0px)/var(--k,1));--bot:calc(env(safe-area-inset-bottom,0px)/var(--k,1));--lft:calc(env(safe-area-inset-left,0px)/var(--k,1));--rgt:calc(env(safe-area-inset-right,0px)/var(--k,1));--ease:cubic-bezier(.22,.9,.28,1)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#05070b}
 body{position:fixed;inset:0;color:var(--text);font:500 16px/1.35 ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 button,input{font:inherit;color:inherit;border:0;margin:0;background:none;padding:0}button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--us);outline-offset:3px}
 h1,h2,p{margin:0}
-#app{position:absolute;inset:0;max-width:520px;margin:auto;overflow:hidden;overflow:clip;background:radial-gradient(120% 60% at 50% 44%,#223049 0,#141c2b 46%,var(--night) 100%)}
-@media(min-width:700px){#app{inset:20px 0;max-height:940px;border-radius:44px;box-shadow:0 0 0 1px var(--line),0 40px 90px #000}}
+/* On the Home Screen, iOS starts the page one status bar too short unless it is as tall as the screen (WebKit 301108). */
+html.home,.home body{height:100vh}
+/* The whole screen, whatever its shape. fit() sets the size; on large screens everything is drawn larger (--k). */
+#app{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden;overflow:clip;background:radial-gradient(120% 60% at 50% 44%,#223049 0,#141c2b 46%,var(--night) 100%)}.home #app{background:linear-gradient(var(--night) calc(var(--top) + 12px),#0b101800 calc(var(--top) + 90px)),radial-gradient(120% 60% at 50% 44%,#223049 0,#141c2b 46%,var(--night) 100%)}
+/* A plain strip at the top keeps iOS from blurring what is near the status bar. */
+#edge{display:none;position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 12px);background:#0b1018}.home #edge{display:block}
 .btn{height:52px;padding:0 24px;border-radius:26px;background:var(--raise);font-weight:650;font-size:17px;white-space:nowrap;transition:transform .12s,opacity .2s}
 .btn:active{transform:scale(.95)}.btn:disabled{opacity:.4}.btn.go{background:var(--text);color:#10151f}.btn.wide{width:100%}
 .round{width:44px;height:44px;border-radius:22px;background:var(--raise);display:grid;place-items:center;font-size:20px;line-height:1}.round:active{transform:scale(.92)}
@@ -37,7 +41,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 
 #stage{position:absolute;inset:0}
 /* score plates */
-#plates{position:absolute;left:12px;right:12px;top:calc(var(--top) + 8px);display:flex;justify-content:space-between;align-items:center;z-index:3}
+#plates{position:absolute;left:calc(var(--lft) + 12px);right:calc(var(--rgt) + 12px);top:calc(var(--top) + 8px);display:flex;justify-content:space-between;align-items:center;z-index:3}
 .plate{display:flex;align-items:center;gap:10px;height:48px;min-width:112px}.plate.t{flex-direction:row-reverse;text-align:right}
 .plate b{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1;color:var(--us);font-variant-numeric:tabular-nums}.plate.t b{color:var(--them)}
 .plate small{font-size:13px;line-height:1.25;color:var(--mute);display:block}.brooms{display:flex;gap:3px;height:9px;margin-top:3px}.t .brooms{justify-content:flex-end}.brooms i{width:13px;height:8px;border-radius:2px;background:var(--us)}.t .brooms i{background:var(--them)}
@@ -54,7 +58,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .left{position:absolute;right:-7px;bottom:-4px;min-width:23px;height:23px;border-radius:7px;background:var(--paper);color:#171c28;font-size:14px;line-height:23px;font-weight:750;padding:0 4px;z-index:1}
 
 #say{position:absolute;left:16px;right:16px;text-align:center;font-size:15px;color:var(--mute);z-index:1;transition:opacity .2s}
-#bar{position:absolute;left:12px;right:12px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:40;pointer-events:none}#bar>*{pointer-events:auto}#bar .btn{flex:0 1 auto;min-width:148px;height:48px;padding:0 18px}#bar .two{min-width:0;flex:1 1 40%;font-size:16px}
+#bar{position:absolute;left:calc(var(--lft) + 12px);right:calc(var(--rgt) + 12px);display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:40;pointer-events:none}#bar>*{pointer-events:auto}#bar .btn{flex:0 1 auto;min-width:148px;height:48px;padding:0 18px}#bar .two{min-width:0;flex:1 1 40%;font-size:16px}
 #bar .keys{display:flex;gap:8px}#bar .keys .btn.go{min-width:112px}
 #bar p{font-size:17px;font-weight:600;pointer-events:none;text-align:center}#bar .btn .s1,#bar .btn .s2{fill:currentColor}
 #touch{position:absolute;left:0;right:0;bottom:0;z-index:39;touch-action:none}
@@ -65,7 +69,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 
 /* sheets */
 #shade{position:absolute;inset:0;background:#05070bb0;opacity:0;pointer-events:none;transition:opacity .25s;z-index:69}#shade.on{opacity:1;pointer-events:auto}
-#sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#182030;border-radius:30px 30px 0 0;padding:12px 20px calc(var(--bot) + 20px);transform:translateY(105%);visibility:hidden;transition:transform .38s var(--ease),visibility 0s .38s;z-index:70;touch-action:pan-y}#sheet.on{transform:none;visibility:visible;transition:transform .38s var(--ease)}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;max-height:92%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#182030;border-radius:30px 30px 0 0;padding:12px 20px calc(var(--bot) + 20px);transform:translateY(105%);visibility:hidden;transition:transform .38s var(--ease),visibility 0s .38s;z-index:70;touch-action:pan-y}#sheet.on{transform:none;visibility:visible;transition:transform .38s var(--ease)}
 #sheet:before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:#ffffff30;margin:0 auto 14px}
 #sheet h2{font-size:28px;font-weight:750;letter-spacing:-.02em}#sheet .btn{background:#2a3548}#sheet .btn.go{background:var(--text)}
 .stack{display:grid;gap:10px;margin-top:16px}.pair{display:flex;gap:10px}.pair>*{flex:1}
@@ -82,22 +86,27 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 
 /* lobby */
 #invite{display:flex;align-items:center;gap:12px;height:52px;margin-top:14px;padding:0 8px 0 18px;border-radius:26px;background:var(--raise);width:100%;flex:none}#invite span{color:var(--mute);font-size:15px}#invite b{font-size:25px;letter-spacing:.12em;font-weight:750;flex:1;text-align:left}#invite i{font-style:normal;font-weight:650;font-size:15px;background:var(--text);color:#10151f;border-radius:18px;height:36px;line-height:36px;padding:0 16px}
-.hero{flex:1;position:relative;min-height:0;max-height:330px;margin:auto 0}.felt{position:absolute;left:50%;top:50%;width:min(38vw,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
+.hero{flex:1;position:relative;min-height:0;max-height:330px;margin:auto 0}.felt{position:absolute;left:50%;top:50%;width:min(38%,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
 #join{display:grid;gap:14px}#join label{display:grid;gap:6px;font-size:15px;color:var(--mute);font-weight:600}#join .field{color:var(--text);background:var(--raise)}#join .code{text-transform:uppercase;font-size:22px;font-weight:750;letter-spacing:.2em}#join .code::placeholder{text-transform:none;font-weight:500;font-size:18px;letter-spacing:0}#join .pair>.btn{flex:0 0 112px}#join .mute{font-size:15px;font-weight:600;margin:4px 0 6px}#je{min-height:40px;color:var(--us);font-weight:600;font-size:15px}
-#lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) 20px calc(var(--bot) + 18px);display:flex;flex-direction:column;z-index:20}
+#lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) calc(var(--rgt) + 20px) calc(var(--bot) + 18px) calc(var(--lft) + 20px);display:flex;flex-direction:column;z-index:20}
 #lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
-#round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:124px;margin-left:-62px;transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
+#round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:min(124px,31%);margin-left:max(-62px,-15.5%);transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
-@media(max-height:620px){.tight .opt{min-height:42px}.tight .seg button{height:28px}#round{min-height:0}.felt{display:none}#invite{height:44px;margin-top:8px}#round .av{width:50px;height:50px;font-size:22px}#round .av svg{width:30px;height:30px}#round .nm{margin-top:4px}.flip{height:32px;margin-top:5px}#lobby h1{font-size:34px}
-#sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}#sheet:before{margin-bottom:8px}#sheet h2{font-size:24px}.sum{margin-top:2px}.sum td{padding:2px 0;font-size:16px}.final{font-size:40px;margin-top:6px}.stack{gap:8px;margin-top:10px}#sheet .btn{height:46px}.pad button{height:54px}.pad{margin-top:10px;gap:8px}.dots{margin-top:12px}}
-#turnme{display:none;position:absolute;inset:0;z-index:99;background:var(--night);place-items:center;text-align:center;font-size:20px;font-weight:650}
-@media(orientation:landscape) and (max-height:480px){#turnme{display:grid}}
+.small .tight .opt{min-height:42px}.small .tight .seg button{height:28px}.small #round{min-height:0}.small .felt{display:none}.small #invite{height:44px;margin-top:8px}.small #round .av{width:50px;height:50px;font-size:22px}.small #round .av svg{width:30px;height:30px}.small #round .nm{margin-top:4px}.small .flip{height:32px;margin-top:5px}.small #lobby h1{font-size:34px}.small #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}.small #sheet:before{margin-bottom:8px}.small #sheet h2{font-size:24px}.small .sum{margin-top:2px}.small .sum td{padding:2px 0;font-size:16px}.small .final{font-size:40px;margin-top:6px}.small .stack{gap:8px;margin-top:10px}.small #sheet .btn{height:46px}.small .pad button{height:54px}.small .pad{margin-top:10px;gap:8px}.small .dots{margin-top:12px}
+.slim #invite span,.slim #round .felt{display:none}.slim .flip{padding:0 8px;font-size:13px}
+/* wide: people sit around the table, the lobby has two columns */
+.wide #plates{justify-content:flex-start;gap:14px}.wide .plate.t{margin-left:auto}.wide #menu{order:1}
+.wide #lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:36px;padding-left:max(calc(var(--lft) + 24px),calc(50% - 500px));padding-right:max(calc(var(--rgt) + 24px),calc(50% - 500px))}
+.wide #lobby>*{grid-column:1}.wide #lobby>#round,.wide #lobby>.hero{grid-column:2;grid-row:1/-1;height:100%;max-height:560px;margin:auto 0;align-self:center;width:100%}.wide #lobby>.stack,.wide #lobby>p{align-self:end}.wide #join{align-self:center;grid-row:2/-1}.wide.small .hero .felt{display:block}.wide #sheet{max-height:98%}
+/* low: a phone held sideways */
+.low #plates{top:calc(var(--top) + 4px)}.low #stage .av{width:40px;height:40px;font-size:18px}.low #stage .av svg{width:25px;height:25px}.low #stage .nm{margin-top:3px;font-size:13px}.low #say{font-size:14px}
+.low #join{gap:8px}.low #je{min-height:20px}.low #bar{flex-wrap:nowrap}.low #bar .two{flex:0 1 auto}.low #bar .chips{width:auto;flex:0 1 auto}
 .hist{position:relative;width:100%;height:52px;pointer-events:none}.hist div{position:absolute;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}.hist span{font-size:11.5px;letter-spacing:-.02em;line-height:15px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}.hist i{width:100%;border-radius:4px 4px 2px 2px;background:#5a6a85}.hist .top i{background:var(--ok)}.hist .top span{color:var(--text)}
 .chips{display:flex;gap:6px;overflow-x:auto;width:100%;touch-action:pan-x;justify-content:safe center;scrollbar-width:none}.chip{flex:none;height:32px;border-radius:16px;background:var(--raise);padding:0 12px;font-size:14px;font-weight:650;line-height:32px;white-space:nowrap}.chip.top{background:#3a4a35}
 .gone{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:14px}.gone span{height:34px;border-radius:6px;background:var(--paper);color:#171c28;font-weight:750;font-size:14px;display:grid;place-items:center;grid-auto-flow:column;gap:1px}.gone .out{opacity:.17}
 @media(prefers-reduced-motion:reduce){.sum tr,#sweep.on,.dots.no{animation:none}#shout.on{animation-name:fade}@keyframes fade{20%,80%{opacity:1}}}
-</style></head><body><div id="app">
+</style></head><body><div id="edge"></div><div id="app">
 <div id="stage" hidden>
  <div id="light"></div>
  <div id="plates"><div class="plate u" id="pu"><b>0</b><div><small></small><div class="brooms"></div></div></div><button class="round" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button><div class="plate t" id="pt"><b>0</b><div><small></small><div class="brooms"></div></div></div></div>
@@ -105,7 +114,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
  <div id="touch" role="group" aria-label="Your cards"></div><div id="bar"></div><div id="sweep"></div><div id="shout"></div>
 </div>
 <div id="lobby" hidden></div>
-<div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div><div id="toast" role="status"></div><div id="turnme"><p>Turn your phone upright</p></div>
+<div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div><div id="toast" role="status"></div>
 </div>
 <script>{
 const $=i=>document.getElementById(i),start=(new URLSearchParams(location.search).get('code')||'').slice(0,4).toUpperCase();let param=start;
@@ -152,12 +161,14 @@ async function send(path,body={}){try{return await call(path,body)}catch(e){toas
 let tt=0;function toast(m,ms=2600){$('toast').innerHTML=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),ms)}
 let asked=0;
 async function poll(){clearTimeout(timer);if(joining)return;asked=Date.now();try{if(!key)throw Object.assign(new Error(),{known:true,code:403});await call('/api/state');if(lost>1)toast('Back online');lost=0}
- catch(e){if(joining)return;if(e.known&&e.code==403)return out();lost++;if(lost==2)toast('Reconnecting...',9e6)}
+ catch(e){if(joining)return;if(e.known&&e.code==403)return out();if(e.known&&e.code==410)return closed(e.message);lost++;if(lost==2)toast('Reconnecting...',9e6)}
  clearTimeout(timer);timer=setTimeout(poll,document.hidden?4000:T?T.thinking!=null?400:700:1200)}
 // This phone has no seat (any more). After a restart of the game it sits down again by itself.
 async function out(){const had=key,code=store.get('code',''),name=store.get('name','');key='';store.set('key','');
  if(had&&code&&name&&(!param||param==code))try{return await join({code,name,seat:room?.you??+store.get('seat','0'),ticket:store.get('ticket','')})}catch(e){return joinPage(e.known?cap(e.message)+'.':'')}
  joinPage()}
+// Nobody played for a long time. The phone forgets the table, so that it does not open it again.
+function closed(why){key=param='';for(const k of['key','ticket','code'])store.set(k,'');history.replaceState(null,'','/');joinPage(cap(why)+'.')}
 function enter(data){joining=false;raw=param='';history.replaceState(null,'','/?code='+data.code);store.set('code',data.code);store.set('seat',data.you);store.set('name',data.names[data.you]);closeSheet();take(data,JSON.stringify(data));timer=setTimeout(poll,700)}
 function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T=rev=null;raw=id='';mode='';$('stage').hidden=true;const l=$('lobby');l.hidden=false;l.dataset.h='';
  const art=[36,12,29].map((c,i)=>`<div class="card" style="left:50%;top:50%;transform:rotate(${(i-1)*13}deg) translate(${(i-1)*24}px,${Math.abs(i-1)*7}px) scale(.6)">${face(c)}</div>`).join('');
@@ -170,7 +181,7 @@ function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lockd=null;poll()}});
 for(const x of['online','pageshow'])addEventListener(x,()=>{if(room)poll()});
 setInterval(()=>{if(!joining&&!document.hidden&&Date.now()-asked>9000)poll()},3000);
-function take(data,text){if(text==raw)return;const old=room;raw=text;room=data;T=data.table;
+function take(data,text){if(text==raw)return;const old=room;raw=text;room=data;T=data.table;if(data.closing&&!old?.closing)toast('Nobody is playing. The table closes in a minute.',8000);
  if(!T){id='';if(mode!='lobby'){closeSheet();rev=null}mode='lobby';drawLobby();if(sheet)refresh();return}
  const now=data.match+'.'+T.deal;$('lobby').hidden=true;$('stage').hidden=false;
  if(now!=id){const first=!id&&T.moves.length>4,fresh=!T.moves.length||!first;id=now;pick=null;opened='';rev=null;mode='play';closeSheet();shown=first?T.moves.length:0;build();if(first)place(0);else dealOut();return}
@@ -178,16 +189,25 @@ function take(data,text){if(text==raw)return;const old=room;raw=text;room=data;T
 
 // Cards are drawn large and scaled down (.826), so that phones keep them sharp.
 // --- the stage -------------------------------------------------------------
-const el=[],backs=[[],[],[],[]];let W=0,H=0,G={};
+const el=[];let W=0,H=0,K=1,wide=false,low=false,G={};
+// Uses the whole screen. Large screens show the same page larger, wide ones have people sit around the table.
+function fit(){const w=document.body.clientWidth,h=document.body.clientHeight,a=$('app');wide=w>h*1.1;K=Math.max(1,Math.min(2.4,wide?Math.min(w/900,h/640):Math.min(w/440,h/900)));
+ W=w/K;H=h/K;low=wide&&H<480;a.style.width=W+'px';a.style.height=H+'px';a.style.transform=K>1?`scale(${K})`:'';document.documentElement.style.setProperty('--k',K);
+ for(const[c,on]of[['wide',wide],['low',low],['small',H<620],['slim',W<350]])a.classList.toggle(c,on)}
 function face(c){return`<div class="in"><div class="f ${su(c)==0?'r':su(c)==3?'d':''} ${c==36?'sette':''}"><b>${R(c)}</b><span class="p">${suit(su(c))}</span><span class="q">${suit(su(c))}</span></div><div class="b"></div></div>`}
 for(let c=0;c<40;c++){const d=document.createElement('div');d.className='card';d.innerHTML=face(c);d.style.opacity=0;$('cards').append(d);el.push(d)}
 function put(d,x,y,s=1,rot=0,z=1,o=1){d.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${rot.toFixed(2)}deg) scale(${(s*.826).toFixed(3)})`;d.style.zIndex=z;d.style.opacity=o}
 const time=(d,ms)=>d.style.setProperty('--t',ms+'ms');
-function measure(){const b=$('app').getBoundingClientRect(),cs=getComputedStyle(document.documentElement);W=b.width;H=b.height;
- const pad=$('plates').getBoundingClientRect(),top=pad.bottom-b.top,bot=parseFloat(getComputedStyle($('lobby')).paddingBottom)-18||0,small=H<620,hs=rev?.62:small?.9:Math.min(1.12,W/372);
- const hy=H-bot-(rev?46:66*hs+(small?2:12)),sy=top+(small?0:6);
- G={hs,hy,seat:[null,{x:W-52,y:sy+(small?16:34)},{x:W/2,y:sy},{x:52,y:sy+(small?16:34)}],sayY:sy+(openHands()?(small?16:34)+122:small?88:112),barY:hy-(rev?150:56*hs+(small?66:78)),};
- const mini=openHands();G.t0=G.sayY+(small?20:26)+(mini?2:0);G.t1=G.barY-6}
+function measure(){fit();const css=getComputedStyle($('lobby')),px=k=>parseFloat(css[k])||0,b=$('app').getBoundingClientRect(),pad=$('plates').getBoundingClientRect();
+ // What iOS keeps for itself at the bottom and, held sideways, at the sides.
+ const bot=px('paddingBottom')-18,side=(pad.left-b.left)/K-12,sideR=(b.right-pad.right)/K-12,top=(pad.bottom-b.top)/K,small=H<620,open=openHands();
+ const hs=rev?.62:low?.8:small?.9:Math.min(1.12,W/372),hy=H-bot-(rev?46:66*hs+(low||small?9:12));
+ G={hs,hy,side:Math.max(side,sideR),mini:low?80:98};
+ // The next to play sits on the left, so the turn goes round clockwise.
+ if(wide){const y=(pad.top-b.top)/K+(low?0:4),x=low?46:70,sy=Math.max(top+8,H*(low?.24:.3));G.seat=[null,{x:side+x,y:sy},{x:W/2,y},{x:W-sideR-x,y:sy}];G.sayY=y+(low?62:88)+(open?low?38:42:0);G.tw=W-2*(G.side+(low?100:150))}
+ else{const y=top+(small?0:6),d=small?16:34;G.seat=[null,{x:52,y:y+d},{x:W/2,y},{x:W-52,y:y+d}];G.sayY=y+(open?d+122:small?88:112);G.tw=W-28}
+ G.barY=hy-(rev?low?92:150:56*hs+(low?56:small?66:78));
+ G.t0=G.sayY+(small?20:26)+(open?2:0);G.t1=G.barY-6}
 const rel=s=>(s-room.you+4)%4,mine=s=>s%2==room.you%2,openHands=()=>rev||T?.aids;
 function build(){measure();
  $('seats').innerHTML=[1,2,3].map(r=>{const s=(room.you+r)%4,p=T.seats[s];return`<div class="seat" id="s${s}" style="left:${G.seat[r].x}px;top:${G.seat[r].y}px;--c:var(--${r==2?'us':'them'})"><div class="av">${p.computer?BOT:esc(p.name[0].toUpperCase())}<span class="left"></span></div><div class="nm">${esc(p.name)}</div></div>`}).join('');
@@ -200,16 +220,17 @@ function hand(s,k){if(rev)return by(rev.d.positions[k].flatMap((w,c)=>w==s?[c]:[
  if(s==room.you){const out=played(k);return by(T.dealt.filter(c=>!out.has(c)))}
  if(T.aids)return by([...T.aids.hands[s],...T.moves.slice(k).filter(m=>m.seat==s).map(m=>m.card)]);return null}
 function spots(cs){const N=cs.length,H0=G.t1-G.t0,out={};if(!N)return out;
- const rows=H0<150?(N<=5?1:2):N<=4?1:N<=10?2:3,cols=Math.ceil(N/rows),s=Math.min(.94,(W-28)/(cols*84-8),H0/(rows*120-8));
+ const size=r=>{const k=Math.ceil(N/r);return Math.min(wide&&!low?1.1:.94,G.tw/(k*84-8),H0/(r*120-8))};
+ const rows=wide?[1,2,3].reduce((a,r)=>size(r)>size(a)+.01?r:a):H0<150?(N<=5?1:2):N<=4?1:N<=10?2:3,cols=Math.ceil(N/rows),s=size(rows);
  cs.forEach((c,i)=>{const r=i/cols|0,inRow=r==rows-1?N-r*cols:cols;out[c]={x:W/2+(i%cols-(inRow-1)/2)*84*s,y:(G.t0+G.t1)/2+(r-(rows-1)/2)*120*s,s,rot:((c*37)%7-3)*.8}});return out}
-function fan(cs){const N=cs.length,s=G.hs,step=Math.min(rev?31:58*s,(W-26-76*s)/Math.max(1,N-1)),out={};cs.forEach((c,i)=>{const k=i-(N-1)/2,sel=pick==c&&!rev;out[c]={x:W/2+k*step,y:G.hy+(rev?0:k*k*Math.min(1,14/N)*.75)-(sel?34:0),s:sel?s*1.06:s,rot:rev?0:sel?0:k*Math.min(2.6,16/N),z:sel?30:10+i}});G.step=step;G.fan=cs;return out}
+function fan(cs){const N=cs.length,s=G.hs,step=Math.min(rev?31:58*s,(W-26-2*G.side-76*s)/Math.max(1,N-1)),out={};cs.forEach((c,i)=>{const k=i-(N-1)/2,sel=pick==c&&!rev;out[c]={x:W/2+k*step,y:G.hy+(rev?0:k*k*Math.min(1,14/N)*(H<620?.35:.75))-(sel?34:0),s:sel?s*1.06:s,rot:rev?0:sel?0:k*Math.min(2.6,16/N),z:sel?30:10+i}});G.step=step;G.fan=cs;return out}
 const home=t=>t==room.you%2?{x:46,y:G.seat[2].y-24}:{x:W-46,y:G.seat[2].y-24};
 function place(ms=340){ // puts every card where it belongs after n() moves
  measure();const k=n(),tb=spots(table(k)),seen=new Set();
  const go=(c,p,z,cls='')=>{seen.add(c);const d=el[c];time(d,ms);d.className='card '+cls;put(d,p.x,p.y,p.s,p.rot,z)};
  for(const c in tb)go(+c,tb[c],3+ +c%5,'');
  const me=fan(hand(room.you,k));for(const c in me)go(+c,me[c],me[c].z,rev?'':'mine');
- for(const r of[1,2,3]){const s=(room.you+r)%4,h=hand(s,k);if(h)h.forEach((c,i)=>{const w=10,x=G.seat[r].x+(i-(h.length-1)/2)*w;go(c,{x:r==2?x:r==1?Math.min(x,x+W-8-(G.seat[r].x+(h.length-1)/2*w+14)):Math.max(x,x+8-(G.seat[r].x-(h.length-1)/2*w-14)),y:G.seat[r].y+98,s:.34,rot:0},4+i,'mini')})}
+ for(const r of[1,2,3]){const s=(room.you+r)%4,h=hand(s,k);if(h)h.forEach((c,i)=>{const w=10,x=G.seat[r].x+(i-(h.length-1)/2)*w;go(c,{x:r==2?x:r==3?Math.min(x,x+W-8-(G.seat[r].x+(h.length-1)/2*w+14)):Math.max(x,x+8-(G.seat[r].x-(h.length-1)/2*w-14)),y:G.seat[r].y+G.mini,s:.34,rot:0},4+i,'mini')})}
  for(let c=0;c<40;c++)if(!seen.has(c)){const d=el[c];time(d,ms);d.className='card';d.style.opacity=0;d.style.zIndex=1}
  marks();plates();seats();touch()}
 function marks(){ // what the chosen card would take
@@ -275,7 +296,7 @@ async function play(o){if(!canPlay())return;pending=true;const t=T.moves.length,
  // If the answer gets lost, ask again: the number of cards played keeps one card from being played twice.
  let ok=false;for(let i=0;i<5&&!ok&&T&&T.moves.length==t;i++)try{await call('/api/play',{action:o.action,t,advised:hints},5000);ok=true}catch(e){if(e.known){if(!i)toast(cap(e.message));break}toast('Reconnecting...',2500);await wait(400);await poll()}
  pending=false;pick=null;if(!T)return;if(!ok&&T.moves.length==t)place();run();bar()}
-const T0=$('touch'),pos=e=>{const b=$('app').getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+const T0=$('touch'),pos=e=>{const b=$('app').getBoundingClientRect();return[(e.clientX-b.left)/K,(e.clientY-b.top)/K]};
 function under(x){const f=G.fan||[];if(!f.length)return null;const i=Math.round((x-W/2)/G.step+(f.length-1)/2+(G.step<60?.32*(1-G.step/90):0));return f[Math.max(0,Math.min(f.length-1,i))]}
 T0.addEventListener('pointerdown',e=>{if(rev||!T)return;wake();const[x,y]=pos(e),c=under(x);if(c==null||y<G.hy-66*G.hs-(pick!=null?40:0))return;const f=fan(G.fan),edge=f[c];if(Math.abs(x-edge.x)>60)return choose(null);T0.setPointerCapture?.(e.pointerId);drag={c,y0:y,x0:x,again:pick==c,lift:false,slid:false};choose(c)});
 T0.addEventListener('pointermove',e=>{if(!drag)return;const[x,y]=pos(e);
@@ -310,6 +331,7 @@ const seg=(a,v,opts)=>`<div class="seg">${opts.map(([x,t])=>`<button data-a="${a
 const PV=[0,16,12,13,14,15,18,21,10,10,10],prim=p=>{const b=[0,1,2,3].map(s=>Math.max(0,...p.filter(c=>su(c)==s).map(c=>PV[rk(c)])));return b.includes(0)?0:b.reduce((x,y)=>x+y)};
 const standalone=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
 let digits='',models=null;
+if(standalone())document.documentElement.classList.add('home');fit();
 const SHEETS={
  menu(){return`<h2>${T?`Deal ${T.deal}${T.target?`, to ${T.target}`:''}`:'Settings'}</h2><div class="tight">
  ${sw('sound',sound,'Sound')}
@@ -345,7 +367,7 @@ const local=()=>/^(127\.|localhost|\[::1)/.test(location.host);
 function base(){if(!local())return location.origin;const v=room.address||store.get('address','');try{return v?new URL(/^https?:/.test(v)?v:'https://'+v).origin:''}catch{return''}}
 let lobbyRaw='';
 function drawLobby(){$('stage').hidden=true;$('lobby').hidden=false;const u=room.you,P=room.people,busy=lobbyRaw=='busy',on=room.playing;
- const at=[[50,85],[84,49],[50,17],[16,49]];
+ const at=[[50,85],[16,49],[50,17],[84,49]];
  const art=[36,12,29].map((c,i)=>`<div class="card" style="left:50%;top:50%;transform:rotate(${(i-1)*13}deg) translate(${(i-1)*24}px,${Math.abs(i-1)*7}px) scale(.6)">${face(c)}</div>`).join('');
  const seat=r=>{const s=(u+r)%4,p=P[s],here=room.here[s];let act='';
   if(on);else if(!r)act='<button class="flip" data-a="name">Rename</button>';
@@ -393,7 +415,7 @@ document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList?.c
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // Focus and the keyboard can scroll even what does not scroll.
 for(const x of[$('app'),document.body,document.scrollingElement,$('stage')])x.addEventListener('scroll',()=>{x.scrollTop=x.scrollLeft=0});
-let rz=0;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(T){build();if(!moving)place(0);bar()}},80)});
+let rz=0;addEventListener('resize',()=>{fit();clearTimeout(rz);rz=setTimeout(()=>{fit();if(T){build();if(!moving)place(0);bar()}},80)});
 // A sheet with the count makes a small sound for each line, then for the result.
 new MutationObserver(()=>{if(sheet=='result'&&T?.result&&$('sheet').dataset.s!=id){$('sheet').dataset.s=id;for(let i=0;i<6;i++)setTimeout(()=>FX.point(i),150+i*110);if(T.winner!=null&&T.winner>=0)setTimeout(()=>T.winner==room.you%2?FX.win():FX.lose(),950)}}).observe($('sheet'),{childList:true});
 if(param&&param!=store.get('code',''))key='';  // a friend's link, while sitting at another table

@@ -1,0 +1,2 @@
+# A downloaded release then knows its own name.
+src/scopai/version.py export-subst

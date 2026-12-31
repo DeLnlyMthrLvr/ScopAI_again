@@ -53,6 +53,8 @@ The games are saved on the server, in the Docker volume `games`. The password pr
 
 `python scripts/dashboard.py` shows the games in your own `runs/` in the same way, without a password and only on your computer.
 
+Every match is saved with the release it was played on, for example `v1.0.1`. The dashboard shows it next to the match and in its replay, and at the top the release that the server runs now. The build reads it from the git tag that is checked out, or from a downloaded release. If the dashboard says "unknown version", give it to the build yourself: `VERSION=v1.0.1 docker compose up -d --build`. Code after a release looks like `v1.0.1-3-gab12cd3`, 3 commits later.
+
 ## Later
 
 | To do | Command |
@@ -67,6 +69,8 @@ The games are saved on the server, in the Docker volume `games`. The password pr
 The newest checkpoint in a model's folder plays. To compare models in dev mode, add another `--model=/models/NAME` line to `compose.yaml`.
 
 A restart or an update ends the matches in progress. Finished deals and the dev code are kept.
+
+If nobody plays a card for 15 minutes, the match ends with the score as it stands and its table is closed.
 
 ## Who can play
 

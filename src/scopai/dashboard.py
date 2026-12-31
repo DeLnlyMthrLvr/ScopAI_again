@@ -23,6 +23,7 @@ from urllib.parse import quote, urlsplit
 import numpy as np
 
 from . import engine, replay
+from .version import version
 
 ROOT = "/dashboard"
 _POLICY = (
@@ -64,11 +65,13 @@ def summary(path):
     target = match["target"]
     return {
         "id": path.stem,
+        "version": match.get("version", ""),  # matches played before this was saved do not have it
         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.mktime(started))),
         "teams": [[(seats[i]["name"], seats[i]["model"]) for i in (t, t + 2)] for t in (0, 1)],
         "score": score,
         "target": target,
         "over": target is None or int(engine.match_winner(np.array(score), target)) >= 0,
+        "ended": "ended" in match,  # stopped because nobody played on
         "deals": len(deals),
         "flags": len(match.get("flags", ())),
         "by_people": sum(person[(d["leader"] + t) % 4] for d in deals for t in range(40)),
@@ -102,7 +105,8 @@ def _replay_page(path, changed, size):
             if thought:
                 move["notes"].append(f"Thinking changed this card, expected gain {thought['gain']:+.1f} points.")
         games.append(game)
-    return replay.page(games, back=ROOT)
+    note = "Version " + (match.get("version") or "not saved")
+    return replay.page(games, back=ROOT, note=note)
 
 
 def replay_page(path):
@@ -131,14 +135,15 @@ def _row(m):
     a, b = m["score"]
     kind = "Single deal" if m["target"] is None else f"To {m['target']}"
     deals = f"{m['deals']} deal{'s' * (m['deals'] != 1)}"
-    facts = [kind if m["over"] else f"{kind}, not finished", deals]
+    facts = [kind + ("" if m["over"] else ", stopped early" if m["ended"] else ", not finished"), deals]
     if m["flags"]:
         facts.append(f'<em>{m["flags"]} flagged</em>')
     models = sorted({model for team in m["teams"] for _, model in team if model})
+    made = " · ".join([m["version"] or "version not saved", ", ".join(models) or "no AI"])
     link = quote(m["id"])
     return (
         f'<li><div class="when"><time datetime="{m["started"]}">{m["started"][:16].replace("T", " ")} UTC</time>'
-        f'<small>{" · ".join(facts)}</small><small>{escape(", ".join(models) or "no AI")}</small></div>'
+        f'<small>{" · ".join(facts)}</small><small>{escape(made)}</small></div>'
         f'<div class="score">{_team(m["teams"][0], a, b, m["over"])}{_team(m["teams"][1], b, a, m["over"])}</div>'
         f'<div class="do"><a class="btn go" href="{ROOT}/replay/{link}">Replay</a>'
         f'<a class="btn" href="{ROOT}/games/{link}.json" download aria-label="Download this match">File</a></div></li>'
@@ -157,6 +162,7 @@ def overview(folder):
     parts = {
         "TILES": "".join(f"<div><dt>{name}</dt><dd>{n:,}</dd></div>" for name, n in tiles),
         "ROWS": "".join(map(_row, matches)) or '<li class="none">No deal has been finished yet.</li>',
+        "VERSION": f"The server runs {escape(version() or 'an unknown version')}",
         "BAD": f'<p class="bad">Cannot read: {escape(", ".join(bad))}</p>' if bad else "",
     }
     page = Path(__file__).with_name("dashboard.html").read_text(encoding="utf-8").split("<!--")

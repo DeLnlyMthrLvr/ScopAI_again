@@ -22,6 +22,8 @@ def games(tmp_path_factory):
     folder = tmp_path_factory.mktemp("runs") / "games"
     careful = BASELINES["careful"]
     seats = [Seat(EVIL), Seat("AI 1", careful), Seat("AI 2", careful), Seat("AI 3", careful)]
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr("scopai.table.version", lambda: "v1.0.1")
     table = Table(seats, 3, 21, folder / "20261229-120000-abcd.json")
     for deal in (1, 2):
         while not table.deal_over:
@@ -29,6 +31,7 @@ def games(tmp_path_factory):
         if deal == 1:
             table.next_deal(0)
     table.flag(0, 2, 7, EVIL)
+    monkeypatch.undo()
     (folder / "20261230-120000-dcba.json").write_text('{"half')
     (folder.parent / "table.json").write_text('{"code": "1234"}')
     return folder
@@ -107,3 +110,21 @@ def test_replay_matches_the_saved_deals(ask, games):
 def test_names_cannot_run_code(ask):
     for path in ("/dashboard", "/dashboard/replay/20261229-120000-abcd"):
         assert b"<img" not in ask(path)[1]
+
+
+def test_the_version_is_saved_and_shown(ask, games, monkeypatch):
+    saved = json.loads((games / "20261229-120000-abcd.json").read_text())
+    assert saved["version"] == "v1.0.1"
+    monkeypatch.setattr(dashboard, "version", lambda: "v1.0.2")
+    page = ask("/dashboard")[1].decode()
+    assert "The server runs v1.0.2" in page and "<small>v1.0.1 · " in page
+    assert "<p>Version v1.0.1</p>" in ask("/dashboard/replay/20261229-120000-abcd")[1].decode()
+
+
+def test_older_games_say_that_it_was_not_saved(games, tmp_path):
+    old = json.loads((games / "20261229-120000-abcd.json").read_text())
+    del old["version"]
+    path = tmp_path / "20261228-120000-abcd.json"
+    path.write_text(json.dumps(old))
+    assert "version not saved" in dashboard.overview(tmp_path)
+    assert "<p>Version not saved</p>" in dashboard.replay_page(path)

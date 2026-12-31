@@ -11,7 +11,7 @@ import pytest
 from scopai import engine, replay
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
-from scopai.server import ABANDONED_AFTER, AWAY_AFTER, MAX_TABLES, House, saved_codes, serve
+from scopai.server import ABANDONED_AFTER, AWAY_AFTER, IDLE_AFTER, MAX_TABLES, Closed, House, saved_codes, serve
 from scopai.table import Seat, Table
 
 
@@ -411,3 +411,57 @@ def test_dev_code_is_asked_once_per_phone(house):
     assert state["unlocked"] and not state["dev"]
     b = Phone(house.server)
     assert not b("new", name="Bruno", phone="another-phone-00")["unlocked"]
+
+
+def test_a_match_without_cards_is_closed(house, tmp_path):
+    anna, bruno, cleo = Phone(house.server), Phone(house.server), Phone(house.server)
+    code = anna("new", name="Anna")
+    anna.key = code["key"]
+    bruno.key = bruno("join", code=code["code"], name="Bruno")["key"]
+    room = house.find(anna.key)
+    room.set_up(0, {"target": 21})
+    table = _started(room)
+    cleo.key = cleo("join", code=code["code"], name="Cleo")["key"]  # looks on, plays the next match
+    while not table.deal_over:
+        seat = table.turn
+        table.play(seat, table.view(seat)["options"][0]["action"], len(table.actions))
+    table.next_deal(0)
+    table.next_deal(room.people.index(room.people[2]))
+    assert not anna("state")["closing"]
+    room.played_at -= IDLE_AFTER - 30
+    house.close_idle()
+    assert anna("state")["closing"] and house.find(anna.key) is room  # a warning first
+    room.played_at -= 60
+    house.close_idle()
+    assert code["code"] not in house.rooms and table.ended == "nobody played"
+    for phone in (anna, bruno, cleo):
+        assert phone.refused("state") == 410
+    with pytest.raises(Closed, match=f"you {table.score[0]}, they {table.score[1]}"):
+        house.find(anna.key)
+    saved = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert saved["ended"] == "nobody played" and len(saved["deals"]) == 1
+
+
+def _started(room):
+    room.start()
+    return room.table
+
+
+def test_only_a_running_match_is_closed(house, monkeypatch):
+    a = Phone(house.server)
+    a.key = a("new", name="Anna")["key"]
+    room = house.find(a.key)
+    room.played_at = -1e9
+    house.close_idle()
+    assert house.find(a.key) is room  # people who wait at the table for friends
+    a("setup", target=None)
+    table = _started(room)
+    assert room.quiet < 5
+    table.play(0, table.view(0)["options"][0]["action"], len(table.actions))
+    room.played_at -= IDLE_AFTER + 1
+    assert room.quiet < 5  # a card starts the time again
+    while not table.deal_over:
+        table.play(0, table.view(0)["options"][0]["action"], len(table.actions))
+    room.played_at -= IDLE_AFTER + 1
+    house.close_idle()
+    assert house.find(a.key) is room and a("state")["table"]["winner"] is not None  # over already

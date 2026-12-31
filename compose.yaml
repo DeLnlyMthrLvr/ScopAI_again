@@ -1,7 +1,10 @@
 # The game, the private dashboard, and Caddy in front of both for HTTPS. See docker/README.md.
 services:
   scopone:
-    build: .
+    build:
+      context: .
+      args:
+        VERSION: ${VERSION:-} # normally empty, then it is the git tag
     image: scopone
     command:
       - --model=/models/${MODEL:-mixed1}

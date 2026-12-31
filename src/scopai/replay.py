@@ -1,6 +1,7 @@
 """Turn played deals into plain data and into a page to step through them."""
 import json
 from functools import partial
+from html import escape
 from pathlib import Path
 
 import jax
@@ -83,9 +84,10 @@ def play(a, b, seed):
     return record(start, actions, [m.name for m in models], models)
 
 
-def page(games, back=None):
-    """A complete page. `back` is the address of a page to return to."""
+def page(games, back=None, note=""):
+    """A complete page. `back` is the address of a page to return to, `note` a line about the games."""
     template = Path(__file__).with_name("replay.html").read_text(encoding="utf-8")
     data = json.dumps(games, separators=(",", ":")).replace("<", "\\u003c")  # names cannot close the script
-    template = template.replace("<!--BACK-->", f'<a href="{back}">All matches</a>' if back else "")
+    top = (f'<a href="{back}">All matches</a>' if back else "") + (f"<p>{escape(note)}</p>" if note else "")
+    template = template.replace("<!--BACK-->", top)
     return template.replace("/*GAMES*/[]", data)

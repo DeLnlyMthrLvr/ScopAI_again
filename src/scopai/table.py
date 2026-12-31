@@ -16,6 +16,7 @@ import numpy as np
 from . import engine, ppo, replay, think
 from .actions import ACE, ACTION_KIND, LAY
 from .models import Model
+from .version import version
 
 _new_deal, _step, _legal = jax.jit(engine.new_deal), jax.jit(engine.step), jax.jit(engine.legal_actions)
 _points, _observe, _log_policy = jax.jit(engine.points), jax.jit(engine.observe), jax.jit(ppo.log_policy)
@@ -44,6 +45,7 @@ class Table:
         self.started = time.strftime("%Y-%m-%d %H:%M:%S")
         self.key = jax.random.PRNGKey(seed)
         self.score, self.finished, self.reviews, self.flags = [0, 0], [], {}, []
+        self.ended = None  # why the match was stopped before its end
         networks = [s.model for s in self.seats if s.model and s.model.is_network]
         self.advisor = networks[0] if networks else advisor
         self._advice = (None, None)
@@ -185,13 +187,22 @@ class Table:
         seats = [
             {"name": s.name, "model": s.model.name if s.model else None, "thinks": bool(s.thinker)} for s in self.seats
         ]
-        data = {"started": self.started, "target": self.target, "seats": seats, "deals": self.finished}
+        data = {"started": self.started, "version": version(), "target": self.target}
+        data |= {"seats": seats, "deals": self.finished}
         data["flags"] = self.flags
+        if self.ended:
+            data["ended"] = self.ended
         path = Path(self.save_to)
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")  # so that nobody ever reads half a file
         part.write_text(json.dumps(data), encoding="utf-8")
         part.replace(path)
+
+    def stop(self, reason):
+        """End the match here, with the score as it stands."""
+        self.ended = reason
+        if self.save_to and self.finished:
+            self._save()
 
     # --- what people do -----------------------------------------------------
 

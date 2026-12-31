@@ -96,7 +96,7 @@ const extra=(g,i)=>{const m=g.moves[i],[c,t]=m.move,tab=at(g,i,4),out=[];
  return out.join(' ')};
 function draw(){const g=G[gi],m=n<40?g.moves[n]:null,last=n?g.moves[n-1]:null;
  [...$('games').children].forEach((b,i)=>{b.classList.toggle('on',i==gi);b.setAttribute('aria-pressed',i==gi)});
- const P=['s','e','n','w'];
+ const P=['s','w','n','e'];  // clockwise, as in the game
  $('board').innerHTML=P.map((a,s)=>`<div class="seat ${m&&m.seat==s?'turn':''}" style="grid-area:${a}"><b>${who(g,s)}, team ${team(s)}${who(g,s)==esc(g.names[s])?'':` <small>${esc(g.names[s])}</small>`}</b><div class="row">${by(at(g,n,s)).map(c=>el(c)).join('')||'<small>no cards left</small>'}</div></div>`).join('')
  +`<div id="table">${last?`<div><small>${who(g,last.seat)} played</small><div class="row" style="margin-top:12px">${el(last.move[0],'played')}${last.move[1].length?`<span style="align-self:center;padding:0 6px">took</span>`+by(last.move[1]).map(c=>el(c,'taken')).join(''):''}</div></div>`:''}<div><small>On the table now</small><div class="row" style="margin-top:6px">${by(at(g,n,4)).map(c=>el(c)).join('')||'<span>empty</span>'}</div></div></div>`;
  $('say').innerHTML=last?`${n}. ${who(g,last.seat)} plays ${nm(last.move[0])}, ${what(g,n-1)}<span>${extra(g,n-1)}</span>`:`Cards are dealt. ${who(g,m.seat)} leads.<span>All four hands are open here for checking. The players see only their own hand and what has been played.</span>`;

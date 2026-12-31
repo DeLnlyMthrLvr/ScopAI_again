@@ -23,6 +23,7 @@ from .think import Thinker
 
 AWAY_AFTER = 12  # seconds without a request before a person counts as away
 ABANDONED_AFTER = 30  # seconds without any of its players before a match gives way to a new one
+IDLE_AFTER = 15 * 60  # seconds without a card before a match is over and its table closed
 LETTERS = "BCDFGHJKMNPQRSTVWXZ"  # for match codes: no vowels, nothing that looks alike
 ORDER = (0, 2, 1, 3)  # the second person to join is the partner of the first
 LENGTHS = (21, 11, None)
@@ -76,6 +77,10 @@ class Lock:
                 self.wrong, self.until = 0, time.monotonic() + self.seconds
             raise ValueError(problem)
         self.wrong = 0
+
+
+class Closed(PermissionError):
+    """The table of this phone was closed. The text says why."""
 
 
 class Person:
@@ -148,6 +153,7 @@ class Room:
         self.models = [self.specs[0]] * 4
         self.target, self.best_move = 21, False
         self.think = True  # computers think before they play; dev mode can turn it off
+        self.played, self.played_at = None, 0.0  # the last card, and when it came
         self.lock = threading.RLock()
 
     def seat_of(self, key):
@@ -206,6 +212,31 @@ class Room:
             return False
         last = max((p.seen for p, q in zip(self.people, self.players) if p and p is q), default=float("-inf"))
         return time.monotonic() - last < ABANDONED_AFTER
+
+    @property
+    def quiet(self):
+        """Seconds since the last card or deal of a match that is not over yet, else 0."""
+        table = self.table
+        if table is None or table.winner is not None:
+            return 0
+        now, played = time.monotonic(), (self.match, len(table.finished), len(table.actions))
+        if played != self.played:
+            self.played, self.played_at = played, now
+        return now - self.played_at
+
+    def close(self):
+        """Finish the match as it stands. Returns what to tell the phone with each key."""
+        table, self.table = self.table, None
+        table.stop("nobody played")
+        self.log(f"closed, nobody played for {IDLE_AFTER // 60} minutes, score {table.score[0]}:{table.score[1]}")
+        told = {}
+        for seat, p in enumerate(self.people):
+            if p:
+                text = f"nobody played for {IDLE_AFTER // 60} minutes, so the match is over and the table closed"
+                if table.finished and self.players[seat] is p:
+                    text += f". Final score: you {table.score[seat % 2]}, they {table.score[1 - seat % 2]}"
+                told[p.key] = text
+        return told
 
     def _not_playing(self):
         if self.playing:
@@ -341,6 +372,7 @@ class Room:
             "dev": me.dev,
             "unlocked": me.unlocked,
             "playing": self.playing,
+            "closing": self.quiet > IDLE_AFTER - 60,
             "table": None,
         }
         if me.dev:
@@ -367,6 +399,7 @@ class House:
         self.shared = Shared(specs, games, code)
         self.secret = secret or secrets.token_hex(16)
         self.rooms, self.count = {}, 0
+        self.closed = {}  # keys of phones whose table was closed, and what to tell them
         self.lock, self.join_lock = threading.RLock(), Lock(8)
 
     def ticket(self, code):
@@ -403,6 +436,16 @@ class House:
                 self._clear(other)
         return answer
 
+    def close_idle(self):
+        """Close the tables where nobody has played for too long."""
+        for room in list(self.rooms.values()):
+            if room.quiet < IDLE_AFTER:
+                continue
+            with self.lock, room.lock:
+                if room.quiet >= IDLE_AFTER and self.rooms.pop(room.code, None):
+                    self.closed |= room.close()
+                    self.closed = dict(list(self.closed.items())[-4 * MAX_TABLES :])
+
     def _clear(self, room):
         if not any(room.people):
             self.rooms.pop(room.code, None)
@@ -428,6 +471,8 @@ class House:
             for p in room.people:
                 if p and secrets.compare_digest(p.key.encode(), str(key or "").encode()):
                     return room
+        if str(key) in self.closed:
+            raise Closed(self.closed[key])
         raise PermissionError("join a table first")
 
     def leave(self, room, seat):
@@ -534,6 +579,8 @@ def _handler(house):
                 if time.monotonic() - began > 3:
                     house.shared.log(f"slow answer: {self.path} took {time.monotonic() - began:.0f} s")
                 self._send(200, body)
+            except Closed as error:
+                self._send(410, json.dumps({"error": str(error)}))
             except PermissionError as error:
                 self._send(403, json.dumps({"error": str(error)}))
             except (ValueError, KeyError, TypeError) as error:
@@ -546,11 +593,22 @@ def _handler(house):
     return Handler
 
 
+def _watch(house):
+    """Runs beside the server, because phones that are away ask for nothing."""
+    while True:
+        time.sleep(15)
+        try:
+            house.close_idle()
+        except Exception:
+            traceback.print_exc()
+
+
 def serve(house, host="127.0.0.1", port=8421, address=None, url=None):
     """Create the server. `address` is this computer on the local network. `url` is
     where others reach the game when that is somewhere else, such as a tunnel."""
     server = ThreadingHTTPServer((host, port), _handler(house))
     server.daemon_threads = True
+    threading.Thread(target=_watch, args=(house,), daemon=True).start()
     server.address = f"http://{address or host}:{server.server_address[1]}"
     house.shared.address = url.rstrip("/") if url else server.address if address else None
     return server

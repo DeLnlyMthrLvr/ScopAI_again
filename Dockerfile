@@ -1,4 +1,14 @@
 # The phone game with a trained model and the dashboard, for a server. See docker/README.md.
+# Finds out which release this is, from the git tag. Only the answer goes into the image.
+FROM python:3.13-slim AS version
+RUN apt-get update && apt-get install -y --no-install-recommends git
+COPY src/scopai/version.py /repo/src/scopai/
+# The pattern lets the build go on without a .git folder, as in a downloaded release.
+COPY .gi[t] /repo/.git/
+ARG VERSION=
+RUN if [ -f /repo/.git/HEAD ]; then mkdir -p /repo/.git/refs; else rm -rf /repo/.git; fi; \
+    SCOPAI_VERSION="$VERSION" python /repo/src/scopai/version.py | tee /VERSION
+
 FROM python:3.13-slim
 
 # A C compiler, because think.c is compiled for the processor it runs on.
@@ -17,6 +27,7 @@ WORKDIR /app
 COPY src src
 COPY scripts/play.py scripts/dashboard.py scripts/
 COPY models /models
+COPY --from=version /VERSION VERSION
 
 ENV PYTHONPATH=/app/src PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     JAX_PLATFORMS=cpu XDG_CACHE_HOME=/cache
