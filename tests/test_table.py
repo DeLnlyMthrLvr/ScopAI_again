@@ -11,8 +11,9 @@ import pytest
 from scopai import engine, replay
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
-from scopai.server import ABANDONED_AFTER, AWAY_AFTER, IDLE_AFTER, MAX_TABLES, Closed, House, saved_codes, serve
+from scopai.server import ABANDONED_AFTER, AI_NAMES, AWAY_AFTER, IDLE_AFTER, MAX_TABLES, Closed, House, saved_codes, serve
 from scopai.table import Seat, Table
+from scopai.version import version
 
 
 @pytest.fixture(scope="module")
@@ -310,10 +311,10 @@ def test_server_keeps_seats_apart(room, tmp_path):
 def test_dev_mode_needs_the_code(room):
     a = Phone(room.server, "A")
     state = a("state")
-    assert not state["dev"] and "players" not in state and "0042" not in json.dumps(state)
+    assert not state["dev"] and "players" not in state and "version" not in state and "0042" not in json.dumps(state)
     assert a.refused("setup", models=["random"] * 4) == 403
     assert a.refused("dev", on=True) == 400
-    a("dev", on=True, code="0042")
+    assert a("dev", on=True, code="0042")["version"] == version()
     assert a.refused("setup", models=["/etc/passwd"] * 4) == 400  # only models on offer
     a("setup", models=["random"] * 4)
     state = a("start")
@@ -465,3 +466,17 @@ def test_only_a_running_match_is_closed(house, monkeypatch):
     room.played_at -= IDLE_AFTER + 1
     house.close_idle()
     assert house.find(a.key) is room and a("state")["table"]["winner"] is not None  # over already
+
+
+def test_the_ai_players_have_names(house):
+    a = Phone(house.server)
+    a.key = a("new", name="gino Rossi")["key"]
+    seen = set()
+    for _ in range(12):
+        seats = a("start")["table"]["seats"]
+        names = [s["name"] for s in seats]
+        assert [s["computer"] for s in seats] == [False, True, True, True]  # these get the robot picture
+        assert len(set(names)) == 4 and set(names[1:]) <= set(AI_NAMES) - {"Gino"}
+        seen |= set(names[1:])
+        a("end")
+    assert len(seen) > 8

@@ -21,7 +21,7 @@ def games(tmp_path_factory):
     """A real match with one person, saved by the game itself, and a broken file."""
     folder = tmp_path_factory.mktemp("runs") / "games"
     careful = BASELINES["careful"]
-    seats = [Seat(EVIL), Seat("AI 1", careful), Seat("AI 2", careful), Seat("AI 3", careful)]
+    seats = [Seat(EVIL), Seat("AI 1", careful), Seat("Gino", careful), Seat("AI 3", careful)]
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr("scopai.table.version", lambda: "v1.0.1")
     table = Table(seats, 3, 21, folder / "20261229-120000-abcd.json")
@@ -119,6 +119,12 @@ def test_the_version_is_saved_and_shown(ask, games, monkeypatch):
     page = ask("/dashboard")[1].decode()
     assert "The server runs v1.0.2" in page and "<small>v1.0.1 · " in page
     assert "<p>Version v1.0.1</p>" in ask("/dashboard/replay/20261229-120000-abcd")[1].decode()
+
+
+def test_the_ai_can_be_told_from_people(ask):
+    page = ask("/dashboard")[1].decode()
+    assert '<span class="ai">Gino (AI)</span>' in page and '<span class="ai">AI 1</span>' in page
+    assert '"Gino (AI)"' in ask("/dashboard/replay/20261229-120000-abcd")[1].decode()
 
 
 def test_older_games_say_that_it_was_not_saved(games, tmp_path):

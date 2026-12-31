@@ -67,7 +67,7 @@ def summary(path):
         "id": path.stem,
         "version": match.get("version", ""),  # matches played before this was saved do not have it
         "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.mktime(started))),
-        "teams": [[(seats[i]["name"], seats[i]["model"]) for i in (t, t + 2)] for t in (0, 1)],
+        "teams": [[(_shown(seats[i]), seats[i]["model"]) for i in (t, t + 2)] for t in (0, 1)],
         "score": score,
         "target": target,
         "over": target is None or int(engine.match_winner(np.array(score), target)) >= 0,
@@ -89,10 +89,16 @@ def summaries(folder):
     return good, bad
 
 
+def _shown(seat):
+    """The AI has names like people, so say who is one. Old matches have "AI 1" and the like."""
+    name = seat["name"]
+    return name if seat["model"] is None or name.split(" ")[0] == "AI" else f"{name} (AI)"
+
+
 @lru_cache(32)
 def _replay_page(path, changed, size):
     match = _load(path, changed, size)
-    names, flags, games = [s["name"] for s in match["seats"]], {}, []
+    names, flags, games = [_shown(s) for s in match["seats"]], {}, []
     for f in match.get("flags", ()):
         flags.setdefault((f["deal"], f["move"]), []).append(f"Flagged by {f['by']}: {f['note'] or 'no note'}")
     for i, deal in enumerate(match["deals"], 1):

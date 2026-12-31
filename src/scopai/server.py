@@ -8,6 +8,7 @@ is at the table can deal. Dev mode needs a second code of 4 digits.
 import hashlib
 import hmac
 import json
+import random
 import secrets
 import threading
 import time
@@ -20,10 +21,17 @@ from . import people
 from .models import BASELINES, load
 from .table import Seat, Table
 from .think import Thinker
+from .version import version
 
 AWAY_AFTER = 12  # seconds without a request before a person counts as away
 ABANDONED_AFTER = 30  # seconds without any of its players before a match gives way to a new one
 IDLE_AFTER = 15 * 60  # seconds without a card before a match is over and its table closed
+# What the AI players are called, drawn anew for every match.
+AI_NAMES = (
+    "Adele Agata Aldo Amedeo Beppe Bianca Bruna Carlotta Carmela Cesare Cosimo Dino Donato Elvira Enzo Ettore "
+    "Fausto Gina Gino Guido Ida Ines Lia Lino Loredana Luisa Marisa Nando Nello Nives Norma Olga Oreste Ornella "
+    "Osvaldo Pina Pino Piero Renzo Rocco Rosa Santo Silvana Tina Tino Tonio Tullio Ugo Vera Wanda"
+).split()
 LETTERS = "BCDFGHJKMNPQRSTVWXZ"  # for match codes: no vowels, nothing that looks alike
 ORDER = (0, 2, 1, 3)  # the second person to join is the partner of the first
 LENGTHS = (21, 11, None)
@@ -328,15 +336,16 @@ class Room:
         self._not_playing()
         # Without dev mode the first model plays, as in training.
         dev = any(p and p.dev for p in self.people)
-        chosen, computers = [], self.people.count(None)
+        taken = {word for p in self.people if p for word in p.name.casefold().split()}
+        names = random.sample([name for name in AI_NAMES if name.casefold() not in taken], 4)
+        chosen = []
         for i, p in enumerate(self.people):
             if p:
                 chosen.append(Seat(p.name))
             else:
-                number = 1 + self.people[:i].count(None)
                 spec = self.models[i] if dev else self.specs[0]
                 thinker = self._thinker(spec)
-                chosen.append(Seat(f"AI {number}" if computers > 1 else "AI", self.shared.model(spec, dev and self.best_move), thinker))
+                chosen.append(Seat(names[i], self.shared.model(spec, dev and self.best_move), thinker))
         save_to = None
         if self.shared.games:
             save_to = self.shared.games / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}.json"
@@ -377,6 +386,7 @@ class Room:
         }
         if me.dev:
             data |= {
+                "version": version() or "unknown version",
                 "players": [{"id": s, "label": _label(s)} for s in self.specs],
                 "models": self.models,
                 "best_move": self.best_move,

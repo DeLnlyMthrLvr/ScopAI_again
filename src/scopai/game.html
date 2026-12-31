@@ -89,12 +89,14 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .hero{flex:1;position:relative;min-height:0;max-height:330px;margin:auto 0}.felt{position:absolute;left:50%;top:50%;width:min(38%,168px);aspect-ratio:.82;transform:translate(-50%,-50%)}
 #join{display:grid;gap:14px}#join label{display:grid;gap:6px;font-size:15px;color:var(--mute);font-weight:600}#join .field{color:var(--text);background:var(--raise)}#join .code{text-transform:uppercase;font-size:22px;font-weight:750;letter-spacing:.2em}#join .code::placeholder{text-transform:none;font-weight:500;font-size:18px;letter-spacing:0}#join .pair>.btn{flex:0 0 112px}#join .mute{font-size:15px;font-weight:600;margin:4px 0 6px}#je{min-height:40px;color:var(--us);font-weight:600;font-size:15px}
 #lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) calc(var(--rgt) + 20px) calc(var(--bot) + 18px) calc(var(--lft) + 20px);display:flex;flex-direction:column;z-index:20}
-#lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
-#round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:min(124px,31%);margin-left:max(-62px,-15.5%);transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
+/* dev mode: the release that runs */
+.ver{position:absolute;left:0;top:100%;font-size:12px;line-height:13px;font-weight:600;letter-spacing:0;color:var(--mute);white-space:nowrap;pointer-events:none}
+#lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{position:relative;font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
+#round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:124px;margin-left:-62px;transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .av svg{width:40px;height:40px}
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
 .small .tight .opt{min-height:42px}.small .tight .seg button{height:28px}.small #round{min-height:0}.small .felt{display:none}.small #invite{height:44px;margin-top:8px}.small #round .av{width:50px;height:50px;font-size:22px}.small #round .av svg{width:30px;height:30px}.small #round .nm{margin-top:4px}.small .flip{height:32px;margin-top:5px}.small #lobby h1{font-size:34px}.small #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}.small #sheet:before{margin-bottom:8px}.small #sheet h2{font-size:24px}.small .sum{margin-top:2px}.small .sum td{padding:2px 0;font-size:16px}.small .final{font-size:40px;margin-top:6px}.small .stack{gap:8px;margin-top:10px}.small #sheet .btn{height:46px}.small .pad button{height:54px}.small .pad{margin-top:10px;gap:8px}.small .dots{margin-top:12px}
-.slim #invite span,.slim #round .felt{display:none}.slim .flip{padding:0 8px;font-size:13px}
+.slim #round .r1,.slim #round .r3{width:31%;margin-left:-15.5%}.slim #invite span,.slim #round .felt{display:none}.slim .flip{padding:0 8px;font-size:13px}
 /* wide: people sit around the table, the lobby has two columns */
 .wide #plates{justify-content:flex-start;gap:14px}.wide .plate.t{margin-left:auto}.wide #menu{order:1}
 .wide #lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:36px;padding-left:max(calc(var(--lft) + 24px),calc(50% - 500px));padding-right:max(calc(var(--rgt) + 24px),calc(50% - 500px))}
@@ -109,7 +111,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 </style></head><body><div id="edge"></div><div id="app">
 <div id="stage" hidden>
  <div id="light"></div>
- <div id="plates"><div class="plate u" id="pu"><b>0</b><div><small></small><div class="brooms"></div></div></div><button class="round" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button><div class="plate t" id="pt"><b>0</b><div><small></small><div class="brooms"></div></div></div></div>
+ <div id="plates"><small id="ver" class="ver"></small><div class="plate u" id="pu"><b>0</b><div><small></small><div class="brooms"></div></div></div><button class="round" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button><div class="plate t" id="pt"><b>0</b><div><small></small><div class="brooms"></div></div></div></div>
  <div id="seats"></div><p id="say" aria-live="polite"></p><div id="cards"></div>
  <div id="touch" role="group" aria-label="Your cards"></div><div id="bar"></div><div id="sweep"></div><div id="shout"></div>
 </div>
@@ -237,7 +239,7 @@ function marks(){ // what the chosen card would take
  const o=options();for(const c of table(n())){const hit=o.some(x=>x.takes.includes(c));el[c].classList.toggle('glow',hit&&o.length>0);el[c].style.setProperty('--g','var(--us)')}}
 const options=()=>canPlay()&&pick!=null?T.options.filter(o=>o.card==pick):[];
 const canPlay=()=>!rev&&T&&!moving&&!pending&&shown==T.moves.length&&T.turn==room.you&&T.options.length>0;
-function plates(){const k=n(),l=k?moves()[k-1]:null,u=room.you%2,over=!rev&&T.result&&shown==40&&opened;
+function plates(){$('ver').textContent=room.dev?room.version:'';const k=n(),l=k?moves()[k-1]:null,u=room.you%2,over=!rev&&T.result&&shown==40&&opened;
  let sc=T.score.map((x,t)=>x-(T.result&&!over&&!rev?T.result.total[t]:0));
  let won=[0,0],br=[0,0];if(rev){rev.d.positions[k].forEach(w=>{if(w>4)won[w-5]++});if(l)br=l.scopas}else if(l){won=l.won;br=l.scopas}
  [['pu',u],['pt',1-u]].forEach(([i,t])=>{const p=$(i),b=p.querySelector('b');if(b.textContent!=sc[t]){b.textContent=sc[t]}p.querySelector('small').textContent=`${t==u?'Us':'Them'}, ${won[t]} card${won[t]==1?'':'s'}`;p.querySelector('.brooms').innerHTML='<i></i>'.repeat(br[t]);p.setAttribute('aria-label',`${t==u?'Us':'Them'}: ${sc[t]} points, ${won[t]} cards, ${br[t]} scope this deal`)})}
@@ -340,7 +342,7 @@ const SHEETS={
  <button class="opt" data-a="name"><span>Your name</span><span>${esc(room.names[room.you])}</span></button>
  <div class="opt"><span>Speed</span>${seg('speed',speed(),[['1.6','Calm'],['1','Normal'],['0.55','Fast']])}</div>
  ${sw('dev',room.dev,'Dev mode')}
- ${room.dev?devInfo():''}</div>
+ ${room.dev?`<div class="opt"><span>Version</span><span>${esc(room.version)}</span></div>`+devInfo():''}</div>
  <div class="pair" style="margin-top:14px">${T?`<button class="btn" data-a="stop">${sure?'Sure? End it':'End the match'}</button>`:room.playing?'':'<button class="btn" data-a="leave">Leave the table</button>'}<button class="btn go" data-a="close">${T?'Back':'Done'}</button></div>`},
  result(){const X=T.result,u=room.you%2,o=[u,1-u],P=X.points,w=T.winner,last=T.moves[39];
   const coins=p=>p.filter(c=>su(c)==3).length,nap=p=>{let k=0;while(p.includes(30+k))k++;return k>2?`A to ${F[k]||k}`:''};
@@ -374,7 +376,7 @@ function drawLobby(){$('stage').hidden=true;$('lobby').hidden=false;const u=room
   else if(p)act=here?'':`<button class="flip" data-a="free" data-v="${s}">Use AI</button>`;
   else{act=`<button class="flip" data-a="sit" data-v="${s}">Sit here</button>`;if(room.dev)act+=`<br><button class="flip" data-a="player" data-v="${s}">${esc((room.players.find(x=>x.id==room.models[s])?.label||'').replace(', update ',' '))}</button>`}
   return`<div class="seat r${r} ${p&&!here&&r?'away':''}" style="left:${at[r][0]}%;top:${at[r][1]}%;--c:var(--${r%2?'them':'us'})"><div class="av">${p?esc(room.names[s][0].toUpperCase()):BOT}</div><div class="nm">${p&&r?`<span class="dot ${here?'on':''}"></span>`:''}${esc(room.names[s])}${r?'':' (you)'}</div>${act}</div>`};
- const missing=[1,2,3].map(r=>(u+r)%4).filter(s=>P[s]&&!room.here[s]).length,h=`<header><h1>Scopone</h1><button class="round" data-a="menu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg></button></header>
+ const missing=[1,2,3].map(r=>(u+r)%4).filter(s=>P[s]&&!room.here[s]).length,h=`<header><h1>Scopone${room.dev?`<small class="ver">${esc(room.version)}</small>`:''}</h1><button class="round" data-a="menu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" fill="currentColor"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></svg></button></header>
  <button id="invite" data-a="invite"><span>Match code</span><b>${esc(room.code)}</b><i>Invite</i></button>
  <div id="round"><div class="felt">${art}</div>${[0,1,2,3].map(seat).join('')}</div>
  ${on?'<p style="text-align:center;font-weight:650;height:52px">A match is being played. You join the next one.</p>':`<div class="stack" style="margin-top:8px">${seg('target',String(room.target),[['21','To 21'],['11','To 11'],['null','One deal']])}<button class="btn go wide" data-a="start" ${busy?'disabled':''}>${busy?'Shuffling...':missing?`Deal (${missing} not connected)`:'Deal'}</button></div>`}`;
