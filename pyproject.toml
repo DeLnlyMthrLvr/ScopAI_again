@@ -17,7 +17,7 @@ wandb = ["wandb"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-scopai = ["*.html", "*.png", "*.c", "exam.json"]
+scopai = ["*.html", "*.png", "*.c", "exam.json", "art/*", "art/avatars/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

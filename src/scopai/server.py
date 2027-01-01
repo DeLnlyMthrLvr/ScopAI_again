@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import random
+import re
 import secrets
 import threading
 import time
@@ -37,6 +38,13 @@ ORDER = (0, 2, 1, 3)  # the second person to join is the partner of the first
 LENGTHS = (21, 11, None)
 MAX_TABLES = 40
 FORGOTTEN_AFTER = 2 * 3600  # seconds without anybody before a table is cleared away
+ART = Path(__file__).with_name("art")  # card decks, avatars and reactions
+ROBOT = "robot"  # the avatar that only the AI has
+REACTIONS = 12  # in reactions.webp
+DIOCANE = "diocane"  # one more reaction, which needs dev mode
+REACT_FOR = 15  # seconds after a scopa in which people can react
+REACT_EVERY = 1.5  # seconds between two reactions of one person
+REACTION_LASTS = 6  # seconds in which phones can still fetch a reaction
 
 
 def _label(spec):
@@ -97,6 +105,8 @@ class Person:
         self.visit = None  # another one, new each time the game is opened
         self.name, self.key, self.seen = name, secrets.token_urlsafe(16), time.monotonic()
         self.unlocked = self.dev = False  # knows the dev code, has dev mode on
+        self.avatar = None  # name of a picture, without one the first letter of the name
+        self.reaction = None  # the last one: its number, what it was, and when
 
     @property
     def here(self):
@@ -108,6 +118,20 @@ def _clean(name):
     if not name:
         raise ValueError("write your name first")
     return name
+
+
+def avatars():
+    """Files by name: every picture in art/avatars is one. The number in front gives the order."""
+    files = sorted(f.name for f in (ART / "avatars").iterdir() if re.fullmatch(r"[\w-]+\.(webp|png)", f.name, re.ASCII))
+    return {re.sub(r"^\d+-|\.\w+$", "", name): name for name in files}
+
+
+AVATARS = avatars()
+
+
+def _avatar(name):
+    """Somebody can keep a name whose picture is gone by now, and gets the letter again."""
+    return name if isinstance(name, str) and name in AVATARS and name != ROBOT else None
 
 
 class Shared:
@@ -163,6 +187,8 @@ class Room:
         self.target, self.best_move = 21, False
         self.think = True  # computers think before they play; dev mode can turn it off
         self.played, self.played_at = None, 0.0  # the last card, and when it came
+        self.scope, self.scopa_at = None, float("-inf")  # scopas so far, and when the last one came
+        self.reacted = 0  # how many reactions there were
         self.lock = threading.RLock()
 
     def seat_of(self, key):
@@ -200,13 +226,22 @@ class Room:
             with self.lock:
                 if self.table is table:
                     table.answer(mark, thought)
+                    self._watch_scopas()
 
     def wake(self):
         """Call after every change of the table."""
         table = self.table
+        self._watch_scopas()
         if table and table.thinking is not None and not getattr(table, "busy", False):
             table.busy = True
             threading.Thread(target=self._let_think, args=(table,), daemon=True).start()
+
+    def _watch_scopas(self):
+        if self.table:
+            scope = (self.match, len(self.table.finished), sum(m["scopa"] for m in self.table.moves))
+            if scope != self.scope and scope[2]:
+                self.scopa_at = time.monotonic()
+            self.scope = scope
 
     def log(self, *words):
         self.shared.log(f"table {self.number}:", *words)
@@ -280,6 +315,25 @@ class Room:
         if any(p and i != seat and p.name.casefold() == name.casefold() for i, p in enumerate(self.people)):
             raise ValueError("somebody else has that name")
         self.people[seat].name = name
+
+    def set_avatar(self, seat, name):
+        self.people[seat].avatar = _avatar(name)
+
+    def react(self, seat, what):
+        """Show the others a face. Only when it cannot help a partner: for a moment
+        after a scopa, and once the deal is over."""
+        table, me, now = self.at_table(seat), self.people[seat], time.monotonic()
+        if what == DIOCANE:
+            if not me.dev:
+                raise PermissionError("turn on dev mode first")
+        elif type(what) is not int or what not in range(REACTIONS):
+            raise ValueError("unknown reaction")
+        if not table.deal_over and now - self.scopa_at > REACT_FOR:
+            raise ValueError("reactions are for after a scopa or a deal")
+        if me.reaction and now - me.reaction[2] < REACT_EVERY:
+            raise ValueError("one at a time")
+        self.reacted += 1
+        me.reaction = (self.reacted, what, now)
 
     def sit(self, seat, to):
         """Move to a seat that the AI has."""
@@ -384,6 +438,7 @@ class Room:
             "people": [bool(p) for p in self.people],
             "names": [p.name if p else "AI" for p in self.people],
             "here": [bool(p) and p.here for p in self.people],
+            "avatars": [p.avatar if p else None for p in self.people],
             "target": self.target,
             "dev": me.dev,
             "unlocked": me.unlocked,
@@ -400,6 +455,10 @@ class Room:
                 "think": self.think,
             }
         if self._plays(seat):
+            now = time.monotonic()
+            data["reactions"] = [
+                p.reaction[:2] if p and p.reaction and now - p.reaction[2] < REACTION_LASTS else None for p in self.people
+            ]
             data["table"] = self.table.view(seat) | {"chances": self.table.advice(seat), "thinking": self.table.thinking}
             if me.dev:
                 data["table"]["aids"] = self.table.aids(seat)
@@ -438,10 +497,11 @@ class House:
         self.rooms[code] = Room(self.shared, code, self.count)
         return self.rooms[code]
 
-    def _sit(self, room, name, seat, phone):
+    def _sit(self, room, name, seat, phone, avatar):
         with room.lock:
             seat = room.join(name, seat, phone)
             person = room.people[seat]
+            person.avatar = _avatar(avatar)
             room.log(person.name, "joined, seat", seat)
             answer = room.view(seat) | {"key": person.key, "ticket": self.ticket(room.code)}
         for other in list(self.rooms.values()):  # nobody sits at two tables
@@ -467,20 +527,20 @@ class House:
         if not any(room.people):
             self.rooms.pop(room.code, None)
 
-    def new(self, name, phone=""):
+    def new(self, name, phone="", avatar=None):
         """Open a table. Whoever does so gets the first seat."""
         _clean(name)
         with self.lock:
-            return self._sit(self._open(), name, 0, str(phone or "")[:40])
+            return self._sit(self._open(), name, 0, str(phone or "")[:40], avatar)
 
-    def join(self, code, name, seat=None, phone="", ticket=None):
+    def join(self, code, name, seat=None, phone="", ticket=None, avatar=None):
         code = str(code or "").strip().upper()
         with self.lock:
             sat_here = len(code) == 4 and hmac.compare_digest(str(ticket or "").encode(), self.ticket(code).encode())
             if not sat_here:
                 self.join_lock.check(code in self.rooms, "there is no table with this code")
             _clean(name)
-            return self._sit(self.rooms.get(code) or self._open(code), name, seat, str(phone or "")[:40])
+            return self._sit(self.rooms.get(code) or self._open(code), name, seat, str(phone or "")[:40], avatar)
 
     def find(self, key):
         """The table where this key has a seat."""
@@ -499,16 +559,21 @@ class House:
 
 
 def _handler(house):
-    page = Path(__file__).with_name("game.html").read_bytes()
+    art = {f"/art/{f.name}": f.read_bytes() for f in sorted(ART.glob("*.webp"))}
+    art |= {f"/art/avatars/{name}": (ART / "avatars" / name).read_bytes() for name in AVATARS.values()}
+    # Phones keep the pictures for good. New ones get a new address through this mark.
+    mark = hashlib.sha256(b"".join(art.values())).hexdigest()[:10].encode()
+    page = Path(__file__).with_name("game.html").read_bytes().replace(b"?art", b"?" + mark)
+    page = page.replace(b'"avatar files"', json.dumps(list(AVATARS.values())).encode())
     icon = Path(__file__).with_name("icon.png").read_bytes()
 
     def answer(path, data):
         """Every request holds the key of the seat in its body, so that no tunnel
         or browser can lose it on the way."""
         if path == "/api/new":
-            return house.new(data.get("name"), data.get("phone"))
+            return house.new(data.get("name"), data.get("phone"), data.get("avatar"))
         if path == "/api/join":
-            return house.join(*(data.get(k) for k in ("code", "name", "seat", "phone", "ticket")))
+            return house.join(*(data.get(k) for k in ("code", "name", "seat", "phone", "ticket", "avatar")))
         room = house.find(data.get("key"))
         if path == "/api/leave":
             house.leave(room, room.seat_of(data.get("key")))
@@ -535,6 +600,10 @@ def _handler(house):
             room.at_table(seat).flag(seat, int(data["deal"]), int(data["move"]), data.get("note", ""))
         elif path == "/api/name":
             room.set_name(seat, data["name"])
+        elif path == "/api/avatar":
+            room.set_avatar(seat, data["avatar"])
+        elif path == "/api/react":
+            room.react(seat, data["what"])
         elif path == "/api/sit":
             room.sit(seat, data["seat"])
         elif path == "/api/free":
@@ -578,6 +647,8 @@ def _handler(house):
             path = urlsplit(self.path).path
             if path == "/icon.png":
                 return self._send(200, icon, "image/png", "max-age=86400")
+            if path in art:
+                return self._send(200, art[path], f"image/{path[-4:].strip('.')}", "public, max-age=31536000, immutable")
             if path == "/" or path.startswith("/s/"):  # /s/ was used by older links
                 return self._send(200, page, "text/html; charset=utf-8")
             self._send(404, "{}")

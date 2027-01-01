@@ -54,6 +54,7 @@ python scripts/play.py --lan                    # others in the same network joi
 | `src/scopai/think.py`, `think.c` | Guess the hidden cards and play every move out |
 | `src/scopai/people.py`, `scripts/fit_people.py` | How people play, learned from saved games |
 | `src/scopai/server.py`, `game.html` | The same match in the browser |
+| `src/scopai/art/` | Card decks, avatars and reactions of the game, and [where they come from](src/scopai/art/SOURCES.md) |
 | `scripts/play.py` | Starts a game in the browser |
 | `src/scopai/dashboard.py`, `dashboard.html`, `scripts/dashboard.py` | Private page with the saved games |
 | `Dockerfile`, `compose.yaml`, `docker/` | The game on a server |

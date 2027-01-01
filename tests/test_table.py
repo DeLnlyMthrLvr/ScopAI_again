@@ -1,6 +1,8 @@
 import json
 import random
+import re
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -8,7 +10,7 @@ import jax
 import numpy as np
 import pytest
 
-from scopai import engine, replay
+from scopai import engine, replay, server
 from scopai.models import BASELINES, from_params
 from scopai.ppo import init_params
 from scopai.server import ABANDONED_AFTER, AI_NAMES, AWAY_AFTER, IDLE_AFTER, MAX_TABLES, Closed, House, saved_codes, serve
@@ -487,3 +489,95 @@ def test_the_ai_players_have_names(house):
         seen |= set(names[1:])
         a("end")
     assert len(seen) > 8
+
+
+def test_avatars(room):
+    one, two, *_ = [name for name in server.AVATARS if name != "robot"]
+    a, b = Phone(room.server, "Anna"), Phone(room.server)
+    answer = b("join", code="KXRT", name="Bruno", avatar=two)
+    b.key = answer["key"]
+    assert answer["avatars"] == [None, None, two, None]  # an old page sends none
+    assert a("avatar", avatar=one)["avatars"] == [one, None, two, None]
+    for wrong in ("robot", "gone", "../icon", 5, True, None, [one]):  # the letter instead, never an error
+        assert a("avatar", avatar=wrong)["avatars"] == [None, None, two, None]
+    assert Phone(room.server)("new", name="Carla", avatar=one)["avatars"][0] == one
+
+
+def test_the_folder_decides_which_avatars_there_are(tmp_path, monkeypatch):
+    assert server.AVATARS["robot"].startswith("robot.")
+    (tmp_path / "avatars").mkdir()
+    for name in ("10-zebra.png", "02-box-box.webp", "robot.webp", ".DS_Store", "no spaces here.webp", "notes.txt"):
+        (tmp_path / "avatars" / name).touch()
+    monkeypatch.setattr(server, "ART", tmp_path)
+    assert list(server.avatars().items()) == [("box-box", "02-box-box.webp"), ("zebra", "10-zebra.png"), ("robot", "robot.webp")]
+
+
+def _until(room, phones, condition):
+    while not condition():
+        phone = phones[room.table.turn]
+        view = phone("state")["table"]
+        phone("play", action=view["options"][0]["action"], t=len(view["moves"]))
+
+
+def test_reactions_cannot_help_a_partner(room, monkeypatch):
+    now = [time.monotonic()]
+    monkeypatch.setattr(server.time, "monotonic", lambda: now[0])
+    a, b = Phone(room.server, "Anna"), Phone(room.server, "Bruno")
+    assert a.refused("react", what=1) == 400  # no match
+    a("setup", target=None)
+    monkeypatch.setattr(server.secrets, "randbits", lambda n: 3)  # a deal with a scopa in the middle
+    a("start")
+    assert a("state")["reactions"] == [None] * 4 and a.refused("react", what=1) == 400
+    phones = {0: a, 2: b}
+    _until(room, phones, lambda: any(m["scopa"] for m in room.table.moves) or room.table.deal_over)
+    assert not room.table.deal_over
+    for wrong in (-1, server.REACTIONS, "1", True, None):
+        assert a.refused("react", what=wrong) == 400
+    a("react", what=2)
+    assert b("state")["reactions"] == [[1, 2], None, None, None]
+    assert a.refused("react", what=3) == 400  # one at a time
+    now[0] += server.REACT_EVERY
+    a("react", what=3)
+    b("react", what=0)
+    assert a("state")["reactions"] == [[2, 3], None, [3, 0], None]
+    now[0] += server.REACTION_LASTS
+    assert a("state")["reactions"] == [None] * 4
+    now[0] += server.REACT_FOR
+    assert a.refused("react", what=1) == 400  # the scopa was too long ago
+    _until(room, phones, lambda: room.table.deal_over)
+    now[0] += 10 * server.REACT_FOR
+    a("react", what=11)  # on the page with the count at any time
+    late = Phone(room.server, "Carla")
+    assert late.refused("react", what=1) == 400 and "reactions" not in late("state")
+
+
+def test_one_reaction_needs_dev_mode(room):
+    a, b = Phone(room.server, "Anna"), Phone(room.server, "Bruno")
+    a("setup", target=None)
+    a("start")
+    _until(room, {0: a, 2: b}, lambda: room.table.deal_over)
+    assert a.refused("react", what="diocane") == 403
+    a("dev", on=True, code="0042")
+    a("react", what="diocane")
+    assert b("state")["reactions"][0] == [1, "diocane"]  # everybody sees it
+    assert b.refused("react", what="diocane") == 403
+
+
+def test_pictures(house):
+    get = lambda path: urllib.request.build_opener(urllib.request.ProxyHandler({})).open(house.server.address + path)
+    page = get("/").read().decode()
+    pictures = set(re.findall(r"/art/\w+\.webp\?\w+", page))
+    faces = json.loads(re.search(r"fromEntries\((\[.*?\])", page)[1])
+    assert faces == list(server.AVATARS.values())
+    assert len(pictures) >= 4 and not any(p.endswith("?art") for p in pictures)
+    pictures |= {f"/art/{name}.webp" for name in ("napoletane", "milanesi")} | {f"/art/avatars/{f}" for f in faces}
+    for path in pictures - {"/art/to.webp"}:
+        with get(path) as answer:
+            assert answer.headers["Content-Type"] == "image/webp" and "immutable" in answer.headers["Cache-Control"]
+            assert answer.read(4) == b"RIFF"
+    for path in ("/art/../server.py", "/art/", "/art/SOURCES.md"):
+        with pytest.raises(urllib.error.HTTPError):
+            get(path)
+    # The page and the server agree on how many there are.
+    names = re.search(r"const REACTIONS=\[(.*?)\]", page)[1]
+    assert names.count("','") + 1 == server.REACTIONS
