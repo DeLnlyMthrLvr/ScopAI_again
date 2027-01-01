@@ -95,6 +95,17 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .slim .decks{gap:6px}.slim .decks button{height:112px;font-size:13px}.slim .decks i{width:43px;height:64px;margin-left:-35px;border-radius:7px}.slim .decks i+i{margin-left:-8px}
 .named{display:flex;gap:10px;align-items:center}.named .field{flex:1}#join .row{display:flex;gap:10px}#join .row .wide{flex:1}#join .round{width:52px;height:52px;border-radius:26px;flex:none}#join .pick{width:52px;height:52px;background:var(--raise)}
 
+/* the tutorial: a drawing of fixed size, scaled by --z, and a text below or, on a low screen, beside it */
+.learn{display:flex;flex-direction:column;height:var(--lh)}.learn .top{display:flex;align-items:center;gap:14px;margin:0 0 10px;flex:none}.bars{flex:1;display:flex;gap:4px}.bars i{flex:1;height:4px;border-radius:2px;background:#2f3b52}.bars .on{background:var(--us)}.learn .top .round{width:36px;height:36px;background:#2a3548}
+.learn .mid2{flex:1;min-height:0;display:flex;flex-direction:column}.demo{position:relative;flex:none;height:calc(256px*var(--z));background:#121a28;border-radius:22px;overflow:hidden}.demo>div{position:absolute;left:50%;top:0;width:330px;height:256px;margin-left:-165px;transform:scale(var(--z));transform-origin:50% 0}
+.learn .txt{flex:1;min-height:0;overflow-y:auto;padding-top:16px}.learn .txt p{margin-top:7px;font-size:17px;line-height:1.4;color:#c6cedb}.learn .txt p b{color:var(--text)}.learn .txt .ok{color:#8fe3ae;font-weight:700}.learn .txt .no{color:#ffb37a;font-weight:650}.learn .pair{flex:none;padding-top:12px}
+.demo .card{transition:left .34s var(--ease),top .34s var(--ease),transform .34s var(--ease)}.demo button.card{pointer-events:auto;cursor:pointer;padding:0;text-align:left}.demo .hint .f{animation:call 1s ease-in-out infinite alternate}@keyframes call{to{box-shadow:0 0 0 4px var(--us),0 0 20px var(--us)}}.demo small{position:absolute;font-size:14px;font-weight:700;color:var(--mute);white-space:nowrap;text-align:center}.demo .big{left:0;right:0;top:48px;font-size:52px;font-weight:800;letter-spacing:-.05em;color:var(--us);z-index:60;animation:pop .45s var(--ease)}
+.demo .seat{width:120px;margin-left:-60px}.demo .seat .av{animation:turn 4.8s infinite}@keyframes turn{0%,22%{transform:scale(1.13);box-shadow:0 0 0 3px var(--c),0 0 18px var(--c)}28%,to{transform:none}}
+.minis{display:grid;grid-template-columns:repeat(auto-fit,58px);justify-content:center;align-content:center;gap:8px 5px;height:100%}.mc{display:block;text-align:center;font-size:17px;font-weight:750}.mc>i{font-style:normal;position:relative;display:block;width:58px;height:86px;margin-bottom:3px}.mc .card{left:50%;top:50%;transform:scale(.62)}
+.pts{width:100%;border-collapse:collapse}.pts td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top;font-size:16px;line-height:1.3}.pts tr:last-child td{border:0}.pts td:first-child{font-weight:700;width:96px}.pts td:nth-child(2){color:#c6cedb}.pts td:last-child{text-align:right;font-weight:800;color:var(--us);padding-left:10px;white-space:nowrap}
+.tip{display:flex;gap:14px;align-items:center;margin-top:12px}.tip .mc{flex:none;display:flex}.tip .mc>i{width:38px;height:56px;margin:0}.tip .mc .card{transform:scale(.4)}.tip .mc i+i{margin-left:-20px}.tip>span:first-child{width:62px}.tip p{margin:0!important;font-size:16px!important}
+.low #sheet.teach{max-width:800px}.low .learn .mid2{flex-direction:row;gap:22px}.low .demo{width:calc(330px*var(--z))}.low .learn .txt{padding-top:2px}.small .learn .txt{padding-top:10px}.small .learn .txt p{font-size:15.500px;margin-top:4px}.small .pts td{padding:5px 0;font-size:15px}.small .learn h2{font-size:22px!important}.small .tip{margin-top:8px}.small .tip p{font-size:15px!important;line-height:1.3!important}.low .tip .mc>i{height:46px;width:32px}.low .tip .mc .card{transform:scale(.33)}.low .pts td{padding:2px 0;font-size:14.500px}.low .learn .txt>div{margin-top:4px!important}.low .learn .txt>div>p{margin-top:5px!important}.low .tip{margin-top:3px}.slim .pts td:first-child{width:90px}.slim #lobby .learnit{padding:0 12px;font-size:14px;height:38px}.slim #lobby h1{font-size:32px}
+
 /* sheets */
 #shade{position:absolute;inset:0;background:#05070bb0;opacity:0;pointer-events:none;transition:opacity .25s;z-index:69}#shade.on{opacity:1;pointer-events:auto}
 #sheet{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;max-height:92%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#182030;border-radius:30px 30px 0 0;padding:12px 20px calc(var(--bot) + 20px);transform:translateY(105%);visibility:hidden;transition:transform .38s var(--ease),visibility 0s .38s;z-index:70;touch-action:pan-y}#sheet.on{transform:none;visibility:visible;transition:transform .38s var(--ease)}
@@ -119,7 +130,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 #lobby{position:absolute;inset:0;padding:calc(var(--top) + 14px) calc(var(--rgt) + 20px) calc(var(--bot) + 18px) calc(var(--lft) + 20px);display:flex;flex-direction:column;z-index:20}
 /* dev mode: the release that runs */
 .ver{position:absolute;left:0;top:100%;font-size:12px;line-height:13px;font-weight:600;letter-spacing:0;color:var(--mute);white-space:nowrap;pointer-events:none}
-#lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{position:relative;font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
+#lobby .learnit{height:44px;padding:0 18px;font-size:16px}#lobby header{display:flex;justify-content:space-between;align-items:center}#lobby h1{position:relative;font-size:40px;font-weight:800;letter-spacing:-.05em;line-height:1}
 #round{flex:1;position:relative;min-height:300px;max-height:520px;margin:auto 0}#round .seat{width:124px;margin-left:-62px;transform:translateY(-50%)}#round .r2{top:0!important;transform:none}#round .r0{top:auto!important;bottom:0;transform:none}#round .av{width:66px;height:66px;font-size:28px}#round .r0 .av{cursor:pointer}
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
@@ -136,7 +147,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .hist{position:relative;width:100%;height:52px;pointer-events:none}.hist div{position:absolute;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}.hist span{font-size:11.5px;letter-spacing:-.02em;line-height:15px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}.hist i{width:100%;border-radius:4px 4px 2px 2px;background:#5a6a85}.hist .top i{background:var(--ok)}.hist .top span{color:var(--text)}
 .chips{display:flex;gap:6px;overflow-x:auto;width:100%;touch-action:pan-x;justify-content:safe center;scrollbar-width:none}.chip{flex:none;height:32px;border-radius:16px;background:var(--raise);padding:0 12px;font-size:14px;font-weight:650;line-height:32px;white-space:nowrap}.chip.top{background:#3a4a35}
 .gone{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:14px}.gone span{height:34px;border-radius:6px;background:var(--paper);color:#171c28;font-weight:750;font-size:14px;display:grid;place-items:center;grid-auto-flow:column;gap:1px}.gone .out{opacity:.17}
-@media(prefers-reduced-motion:reduce){.sum tr,#sweep.on,.dots.no{animation:none}#shout.on,#dio img{animation-name:fade}.pop,#tray,.shake>*{animation:none!important}@keyframes fade{20%,80%{opacity:1}}}
+@media(prefers-reduced-motion:reduce){.sum tr,#sweep.on,.dots.no{animation:none}#shout.on,#dio img{animation-name:fade}.pop,#tray,.hint .f,.demo .av,.shake>*{animation:none!important}@keyframes fade{20%,80%{opacity:1}}}
 </style></head><body><div id="edge"></div><div id="app">
 <div id="stage" hidden>
  <div id="light"></div>
@@ -218,7 +229,7 @@ function enter(data){joining=false;heard=0;raw=param='';history.replaceState(nul
 function joinPage(error=''){joining=true;clearTimeout(timer);closeSheet();room=T=rev=null;raw=id='';mode='';$('stage').hidden=true;const l=$('lobby');l.hidden=false;l.dataset.h='';
  const art=heroCards();
  const own=`<div class="row"><button type="button" class="btn wide ${param?'':'go'}" id="jnew">New table</button><button type="button" class="round" data-a="style" aria-label="Settings: cards and avatar"><svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/></svg></button></div>`,friend=`<div><p class="mute">${param?'Join your friend':'Or join a friend'}</p><div class="pair"><input class="field code" id="jc" maxlength="4" placeholder="Code" aria-label="Match code" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(param)}"><button type="button" class="btn ${param?'go':''}" id="jgo">Join</button></div></div>`;
- l.innerHTML=`<header><h1>Scopone</h1></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label for="jn">Your name<span class="named"><button type="button" class="pick" id="jav" data-a="style" aria-label="Your avatar${avatar?`: ${called(avatar)}`:''}">${avatar?pic(avatar):''}</button><input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></span></label>${param?friend+own:own+friend}<p id="je" role="alert">${esc(error)}</p><button hidden></button></form>`;
+ l.innerHTML=`<header><h1>Scopone</h1><button type="button" class="btn learnit" data-a="learn">How to play</button></header><div class="hero"><div class="felt">${art}</div></div><form id="join"><label for="jn">Your name<span class="named"><button type="button" class="pick" id="jav" data-a="style" aria-label="Your avatar${avatar?`: ${called(avatar)}`:''}">${avatar?pic(avatar):''}</button><input class="field" id="jn" maxlength="14" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(store.get('name',''))}"></span></label>${param?friend+own:own+friend}<p id="je" role="alert">${esc(error)}</p><button hidden></button></form>`;
  const go=async mine=>{wake();const code=$('jc').value.trim().toUpperCase(),name=$('jn').value.trim(),say=(i,m)=>{$(i).focus();$('je').textContent=m};
   if(!name)return say('jn','Write your name first.');if(!mine&&code.length<4)return say('jc','The match code has 4 letters.');
   const bs=[$('jnew'),$('jgo')];bs.forEach(b=>b.disabled=true);document.activeElement?.blur();try{await join(mine?{name}:{code,name})}catch(x){if($('je')){$('je').textContent=x.known?cap(x.message)+'.':'No connection to the game. Try again.';bs.forEach(b=>b.disabled=false)}}};
@@ -431,16 +442,64 @@ function reviewBar(){const m=rev.n?rev.d.moves[rev.n-1]:null;let chips='';
  $('bar').innerHTML=chips+`<div class="keys"><button class="round" data-a="back" aria-label="Back one card" ${rev.n?'':'disabled'} style="width:52px;height:48px;flex:none">&#8249;</button><button class="btn go" data-a="fwd" ${rev.n<40?'':'disabled'}>Next</button>${room.dev&&rev.n?'<button class="btn" data-a="flag" style="min-width:0">Flag</button>':''}<button class="btn" data-a="done" style="min-width:0">Done</button></div>`}
 
 // --- sheets ----------------------------------------------------------------
-function openSheet(k,html){if(sheet=='result'&&k!=sheet)calm();sheet=k;$('sheet').innerHTML=html||SHEETS[k]();$('sheet').scrollTop=0;$('sheet').classList.add('on');$('shade').classList.add('on');$('sheet').dataset.h=$('sheet').innerHTML;bar()}
+function openSheet(k,html){if(sheet=='result'&&k!=sheet)calm();sheet=k;$('sheet').classList.toggle('teach',k=='learn');$('sheet').innerHTML=html||SHEETS[k]();$('sheet').scrollTop=0;$('sheet').classList.add('on');$('shade').classList.add('on');$('sheet').dataset.h=$('sheet').innerHTML;bar()}
 function closeSheet(){if(!sheet)return;untray();if(sheet=='result')calm();sheet='';$('sheet').classList.remove('on');$('shade').classList.remove('on');document.activeElement?.blur?.();if(T)bar()}
-function refresh(){if(!SHEETS[sheet]||sheet=='pad'||sheet=='flag'||sheet=='name'||sheet=='address')return;const h=SHEETS[sheet]();const t=document.createElement('div');t.innerHTML=h;if(t.innerHTML==$('sheet').dataset.h)return;const y=$('sheet').scrollTop;$('sheet').innerHTML=h;$('sheet').dataset.h=$('sheet').innerHTML;$('sheet').querySelectorAll('.sum tr').forEach(r=>r.style.animation='none');$('sheet').scrollTop=y}
+function refresh(){if(!SHEETS[sheet]||sheet=='pad'||sheet=='flag'||sheet=='name'||sheet=='address'||sheet=='learn')return;const h=SHEETS[sheet]();const t=document.createElement('div');t.innerHTML=h;if(t.innerHTML==$('sheet').dataset.h)return;const y=$('sheet').scrollTop;$('sheet').innerHTML=h;$('sheet').dataset.h=$('sheet').innerHTML;$('sheet').querySelectorAll('.sum tr').forEach(r=>r.style.animation='none');$('sheet').scrollTop=y}
 const sw=(a,on,text,sub='')=>`<button class="opt" role="switch" aria-checked="${!!on}" data-a="${a}"><span>${text}${sub?`<br><small class="mute">${sub}</small>`:''}</span><span class="sw"></span></button>`;
 const seg=(a,v,opts)=>`<div class="seg">${opts.map(([x,t])=>`<button data-a="${a}" data-v="${x}" aria-pressed="${x==v}">${t}</button>`).join('')}</div>`;
 const PV=[0,16,12,13,14,15,18,21,10,10,10],prim=p=>{const b=[0,1,2,3].map(s=>Math.max(0,...p.filter(c=>su(c)==s).map(c=>PV[rk(c)])));return b.includes(0)?0:b.reduce((x,y)=>x+y)};
 const standalone=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
 let digits='',models=null;
 if(standalone())document.documentElement.classList.add('home');fit();
+// --- the tutorial ------------------------------------------------------------
+// Pages with a hand are small exercises: play that card, or touch what it takes. tests/test_table.py
+// checks them against the rules of the game.
+const LESSONS=[
+ {t:'Two against two',draw:()=>{const f=FACES.filter(a=>a!=avatar),who=[[165,166,'You',avatar,'us'],[56,88,'Opponent',f[3],'them'],[165,12,'Partner',f[9],'us'],[274,88,'Opponent',f[15],'them']];
+   return who.map(([x,y,n,a,c],i)=>`<div class="seat" style="left:${x}px;top:${y}px;--c:var(--${c})">${av(a,n).replace('<div',`<div style="animation-delay:${i*1.2}s"`)}<div class="nm">${n}</div></div>`).join('')},
+  p:'You and the player opposite are a team. Everybody gets <b>10 cards</b>, and the table starts empty.</p><p>You play one card each in turn, and your <b>left</b> neighbour comes after you. No talking about your cards!'},
+ {t:'What a card is worth',draw:()=>minis([30,31,32,33,34,35,36,37,38,39].map(c=>[c,c%10+1])),
+  p:()=>`Ace is 1, jack is <b>8</b>, queen is <b>9</b> and king is <b>10</b>. The others are worth their number.</p><p>There are four suits. This one, ${suit(3)}, is called <b>denari</b> and brings extra points.`},
+ {t:'Take an equal card',hand:24,table:[19,4,31],take:[4],ask:'Your card takes a card of the <b>same value</b> from the table. Touch what your 5 takes.',ok:'Both cards go to the pile of your team. Cards in the pile bring points at the end.'},
+ {t:'Or take a sum',hand:16,table:[2,23,39],take:[2,23],ask:'One card can also take <b>several cards</b> that add up to its value. Touch what your 7 takes.',ok:'3 and 4 make 7, so all three cards are yours.'},
+ {t:'Equal card first',hand:28,table:[8,13,34],take:[8],ask:'A queen is worth 9. Touch what yours takes.',ok:'With an equal card on the table you cannot take a sum instead. And if the card you play can take something, <b>it has to</b>.',no:'4 and 5 make 9, but there is also a queen. The equal card comes first.'},
+ {t:'Nothing to take',hand:7,table:[32,29],take:[],ask:'A jack is worth 8, and nothing here makes 8. Touch your jack to lay it down.',ok:'It stays on the table for the others. When the deal is over, the cards still lying there go to the team that <b>took last</b>.'},
+ {t:'Scopa!',hand:15,table:[21,33],take:[21,33],scopa:true,ask:'Now take <b>everything</b> on the table. Touch what your 6 takes.',ok:'An empty table is a <b>scopa</b>: one extra point. Only the very last card of a deal cannot make one.'},
+ {t:'The ace takes it all',hand:0,table:[9,12,35,27],take:[9,12,35,27],ace:true,ask:'An ace takes the <b>whole table</b>, whatever is on it. Touch your ace.',ok:'A lot of cards, but this is <b>never a scopa</b>. On an empty table the ace just goes to your own pile.'},
+ {t:'Points of a deal',body:()=>`<table class="pts"><tr><td>Scope</td><td>Each one you made</td><td>1</td></tr><tr><td>Cards</td><td>More than 20 cards</td><td>1</td></tr><tr><td>Denari</td><td>More than 5 cards of ${suit(3)}</td><td>1</td></tr><tr><td>Settebello</td><td>The ${nm(36)}</td><td>1</td></tr><tr><td>Primiera</td><td>The best cards, see the next page</td><td>1</td></tr><tr><td>Napola</td><td>${nm(30)} ${nm(31)} ${nm(32)}, and 1 more for each card that follows: ${nm(33)}, ${nm(34)} ...</td><td>3+</td></tr></table><p>If it is equal, nobody gets the point.`},
+ {t:'Primiera',draw:()=>minis([[6,PV[7]],[15,PV[6]],[20,PV[1]],[34,PV[5]],[3,PV[4]],[12,PV[3]],[21,PV[2]],[39,PV[10]]]),
+  p:`Only here, cards have these values. Jack, queen and king are all 10. Add up your team's <b>best card of every suit</b>: the higher sum gets the point.</p><p>A team with no card of some suit cannot get it.`},
+ {t:'Winning the match',body:()=>`<div class="final" style="margin:4px 0 12px"><span style="color:var(--us)">21</span><i>to</i><span style="color:var(--them)">19</span></div><p>The points of all deals add up. The first team with <b>21</b> wins, if it is <b>2 points ahead</b>. Otherwise you play on. You can also play to 11, or a single deal.</p><p>The cards are dealt again if somebody has no J, Q or K, no ${suit(3)}, or all four cards of one value.`},
+ {t:'Three good habits',body:()=>{const m=(...c)=>`<span class="mc">${c.map(x=>`<i><div class="card">${face(x)}</div></i>`).join('')}</span>`;return`<div class="tip">${m(26,14)}<p><b>Leave more than 10 on the table.</b> Then nobody can make a scopa right away.</p></div><div class="tip">${m(3,13)}<p><b>Start with a value you hold twice.</b> The next player is less likely to have it.</p></div><div class="tip">${m(36)}<p><b>Hunt the ${nm(36)}.</b> It counts for four different points.</p></div><p style="margin-top:14px">In the game, touch a card and press the button, or drag it to the table.`}},
+];
+const minis=x=>`<div class="minis">${x.map(([c,n])=>`<span class="mc"><i><div class="card">${face(c)}</div></i>${n}</span>`).join('')}</div>`;
+let lesson=0,got=[],solved=new Set(),said='';
+function exercise(l){const done=solved.has(lesson),n=l.table.length+(done&&!l.take.length&&!l.ace?1:0),x=i=>165+(i-(n-1)/2)*78,lay=!l.take.length;
+ const card=(c,px,y,o)=>`<button class="card ${o}" data-a="touchcard" data-v="${c}" aria-label="${say(c)}" style="left:${px}px;top:${y}px;transform:scale(.76)">${face(c)}</button>`;
+ if(done&&!lay)return`<small style="left:0;right:0;top:120px">${l.scopa?'':'The table is now '+(l.take.length==l.table.length?'empty':'a little emptier')}</small>${l.table.filter(c=>!l.take.includes(c)).map(c=>card(c,x(l.table.indexOf(c)),66,'')).join('')}`.replace(/<small.*?<\/small>/,l.take.length==l.table.length?`<small class="big">${l.scopa?'Scopa!':''}</small>`:'')+pile(l);
+ return l.table.map((c,i)=>card(c,x(i),66,got.includes(c)?'glow':'')).join('')+(done?card(l.hand,x(n-1),66,''):`<small style="right:${165+50}px;top:${186-8}px">Your card</small>`+card(l.hand,165,190,lay||l.ace?'hint':''))}
+const pile=l=>`<small style="left:0;right:0;top:232px">Your pile</small>`+[...l.take,l.hand].map((c,i,a)=>`<div class="card" style="left:${165+(i-(a.length-1)/2)*26}px;top:178px;transform:scale(.62) rotate(${(i-(a.length-1)/2)*5}deg);z-index:${i}">${face(c)}</div>`).join('');
+function learn(){const l=LESSONS[lesson],done=solved.has(lesson),last=lesson==LESSONS.length-1,ex=l.hand!=null,w=Math.min(W,520)-40,room_=H*(low?.98:.92)-(H<620?46:54);
+ // The drawing gets what the text leaves over.
+ const z=low?Math.min(1,(room_-118)/256):Math.min(1.25,w/330,(room_-(H<620?282:322))/256),text=ex?(done?`<span class="ok">Right!</span> ${l.ok}`:(said?`<span class="no">${said}</span></p><p>`:'')+l.ask):typeof l.p=='function'?l.p():l.p;
+ return`<div class="learn" style="--z:${z.toFixed(3)};--lh:${Math.round(low?room_:Math.min(room_,118+256*z+(H<620?164:212)))}px"><div class="top"><div class="bars" role="img" aria-label="Page ${lesson+1} of ${LESSONS.length}">${LESSONS.map((_,i)=>`<i class="${i<=lesson?'on':''}"></i>`).join('')}</div><button class="round" data-a="learned" aria-label="Close"><svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+ <div class="mid2">${l.body?'':`<div class="demo"><div>${ex?exercise(l):l.draw()}</div></div>`}<div class="txt"><h2>${l.t}</h2>${l.body?`<div style="margin-top:10px">${l.body()}</p></div>`:`<p aria-live="polite">${text}</p>`}</div></div>
+ <div class="pair"><button class="btn" data-a="lesson" data-v="-1" ${lesson?'':'disabled'}>Back</button><button class="btn ${ex&&!done?'':'go'}" data-a="${last?'learned':'lesson'}" data-v="1">${last?'Done':ex&&!done?'Skip':'Next'}</button></div></div>`}
+// Touching a card in an exercise. The cards slide to the pile before the page shows the answer.
+let sliding=0;
+function touchcard(v){const l=LESSONS[lesson],c=+v;if(l?.hand==null||solved.has(lesson)||sliding)return;const own=c==l.hand;wake();
+ if(own&&!(l.ace||!l.take.length)){said='That is your own card. Touch what it takes from the table.';return openSheet('learn')}
+ if(!own){if(l.ace||!l.take.length){said=l.ace?'Just touch the ace. It takes everything.':'Nothing here makes 8. Touch your jack.';return openSheet('learn')}
+  got=got.includes(c)?got.filter(x=>x!=c):[...got,c];const sum=got.reduce((a,x)=>a+rk(x),0),goal=rk(l.hand),right=got.length==l.take.length&&got.every(x=>l.take.includes(x));said='';FX.pick();
+  if(!right){if(sum>=goal){said=sum==goal&&l.no?l.no:`That makes ${sum}, but your card is worth ${goal}.`;got=[]}return openSheet('learn')}
+  openSheet('learn')}
+ const now=++sliding,page=lesson,at=x=>$('sheet').querySelector(`.demo [data-v="${x}"]`),h=at(l.hand),all=l.take.length?[...l.take,l.hand]:[l.hand];
+ const first=l.take.length?at(l.take[0]):null;h.classList.remove('hint');h.style.zIndex=50;if(first){h.style.left=parseFloat(first.style.left)+16+'px';h.style.top='84px'}else{h.style.top='66px';h.style.left=165+78*l.table.length/2+'px';l.table.forEach((x,i)=>at(x).style.left=165+(i-l.table.length/2)*78+'px')}FX.lay();
+ setTimeout(()=>{if(first&&sheet=='learn'&&lesson==page){all.forEach((x,i)=>{const d=at(x);d.style.left=165+(i-(all.length-1)/2)*26+'px';d.style.top='178px';d.style.transform='scale(.62)'});l.scopa?FX.scopa():FX.take()}
+  setTimeout(()=>{if(now==sliding)sliding=0;solved.add(page);got=[];said='';if(sheet=='learn'&&lesson==page)openSheet('learn')},first?420:330)},480)}
+
 const SHEETS={
+ learn,
  style:()=>`<div class="head"><h2>Settings</h2><button class="btn go" data-a="styled">Done</button></div><h3>Cards</h3><div class="decks">${DECKS.map(([k,name],i)=>`<button data-a="deck" data-v="${k}" aria-pressed="${store.get('deck','modern')==k}"><i ${at(i*2,6)}></i><i ${at(i*2+1,6)}></i><span>${name}</span></button>`).join('')}</div>
  <h3>Your avatar</h3><div class="faces">${FACES.map(a=>`<button class="pick" data-a="avatar" data-v="${a}" aria-label="${called(a)}" aria-pressed="${a==avatar}">${pic(a)}</button>`).join('')}</div>`,
  menu(){return`<h2>${T?`Deal ${T.deal}${T.target?`, to ${T.target}`:''}`:'Settings'}</h2><div class="tight">
@@ -449,6 +508,7 @@ const SHEETS={
  ${T&&T.history.length?`<button class="opt" data-a="deals"><span>Look back at a deal</span><span>${T.history.length}</span></button>`:''}
  <button class="opt" data-a="name"><span>Your name</span><span>${esc(room.names[room.you])}</span></button>
  <button class="opt" data-a="style"><span>Cards and avatar</span><span>${DECKS.find(d=>d[0]==deck)[1]}</span></button>
+ <button class="opt" data-a="learn"><span>How to play</span><span>Rules</span></button>
  <div class="opt"><span>Speed</span>${seg('speed',speed(),[['1.6','Calm'],['1','Normal'],['0.55','Fast']])}</div>
  ${sw('dev',room.dev,'Dev mode')}
  ${room.dev?`<div class="opt"><span>Version</span><span>${esc(room.version)}</span></div>`+devInfo():''}</div>
@@ -498,6 +558,8 @@ async function invite(){const b=base();if(!b)return openSheet('address');const u
 let sure=false;
 let back='';
 const DO={
+ learn(){back=sheet=='menu'?'menu':'';lesson=0;solved.clear();got=[];said='';sliding=0;openSheet('learn')},
+ lesson(v){const n=lesson+ +v;if(n<0||n>=LESSONS.length)return;lesson=n;got=[];said='';sliding=0;FX.pick();openSheet('learn')},touchcard,learned(){back?openSheet(back):closeSheet()},
  tray,react,style(){back=sheet=='menu'?'menu':'';openSheet('style')},styled(){back?openSheet(back):closeSheet()},
  deck(v){store.set('deck',v);refresh();FX.lay();dress(v)},
  async avatar(v){avatar=v;store.set('avatar',avatar);FX.pick();refresh();const b=$('jav');if(b)b.innerHTML=pic(avatar);if(room&&!joining&&await send('/api/avatar',{avatar})&&T)build()},
@@ -527,7 +589,7 @@ document.addEventListener('click',async e=>{wake();const b=e.target.closest('but
  if(b.dataset.d){FX.pick();digits=b.dataset.d=='x'?digits.slice(0,-1):(digits+b.dataset.d).slice(0,4);$('dots').querySelectorAll('i').forEach((x,i)=>x.classList.toggle('on',i<digits.length));
   if(digits.length==4){const code=digits;digits='';try{await call('/api/dev',{on:true,code});closeSheet();toast('Dev mode on');if(T){build();if(!moving)place(200);bar()}}catch(x){toast(cap(x.message));if($('dots')){$('dots').classList.remove('no');$('dots').offsetWidth;$('dots').classList.add('no');$('dots').querySelectorAll('i').forEach(i=>i.classList.remove('on'))}}}return}
  if(b.dataset.a&&!b.disabled)DO[b.dataset.a](b.dataset.v)});
-document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList?.contains('field'))$('sheet').querySelector('.go')?.click();else if(e.key=='Escape')closeSheet();else if(rev&&!sheet&&e.key=='ArrowRight')step(1);else if(rev&&!sheet&&e.key=='ArrowLeft')step(-1)});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.classList?.contains('field'))$('sheet').querySelector('.go')?.click();else if(e.key=='Escape')closeSheet();else if(sheet=='learn'&&/^Arrow(Left|Right)$/.test(e.key))DO.lesson(e.key=='ArrowRight'?1:-1);else if(rev&&!sheet&&e.key=='ArrowRight')step(1);else if(rev&&!sheet&&e.key=='ArrowLeft')step(-1)});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 // Focus and the keyboard can scroll even what does not scroll.
 for(const x of[$('app'),document.body,document.scrollingElement,$('stage')])x.addEventListener('scroll',()=>{x.scrollTop=x.scrollLeft=0});

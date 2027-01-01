@@ -5,6 +5,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import jax
 import numpy as np
@@ -551,6 +552,24 @@ def test_one_reaction_needs_dev_mode(room):
     a("react", what="diocane")
     assert b("state")["reactions"][0] == [1, "diocane"]  # everybody sees it
     assert b.refused("react", what="diocane") == 403
+
+
+def test_the_tutorial_teaches_the_rules_of_the_game():
+    page = (Path(server.__file__).parent / "game.html").read_text(encoding="utf-8")
+    found = re.findall(r"hand:(\d+),table:\[([\d,]+)\],take:\[([\d,]*)\](,\w+:true)?", page)
+    assert len(found) == 6
+    numbers = lambda text: [int(x) for x in text.split(",") if x]
+    for hand, table, take, extra in found:
+        hand, table, take = int(hand), numbers(table), numbers(take)
+        where = np.full(40, engine.CAPTURED)
+        where[table], where[hand] = engine.TABLE, 0
+        state = engine.from_hands(where)
+        actions = np.flatnonzero(engine.legal_actions(state))
+        assert len(actions) == 1  # exactly one right answer
+        after = engine.step(state, int(actions[0]))
+        left = set(np.flatnonzero(np.asarray(after.where) == engine.TABLE).tolist())
+        assert left == (set(table) - set(take) if take else {*table, hand})
+        assert int(after.scopas[0]) == (extra == ",scopa:true")
 
 
 def test_pictures(house):
