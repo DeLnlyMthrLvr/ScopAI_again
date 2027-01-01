@@ -94,6 +94,7 @@ class Closed(PermissionError):
 class Person:
     def __init__(self, name, phone=""):
         self.phone = phone  # a random mark the phone gave itself, to know it again
+        self.visit = None  # another one, new each time the game is opened
         self.name, self.key, self.seen = name, secrets.token_urlsafe(16), time.monotonic()
         self.unlocked = self.dev = False  # knows the dev code, has dev mode on
 
@@ -116,7 +117,7 @@ class Shared:
         self.specs = [str(s) for s in specs] + list(BASELINES)  # only these can be loaded
         self.games = Path(games) if games else None
         self.log_file = self.games.parent / "game.log" if self.games else None
-        self.code, self.dev_lock, self.unlocked = code, Lock(5), set()  # phones that know the dev code
+        self.code, self.dev_lock, self.unlocked = code, Lock(5), set()  # visits that gave the dev code
         self.address = None  # where other people reach the game, if known
         self.lock, self.loaded, self.thinkers = threading.RLock(), {}, {}
         self.one_at_a_time = threading.Lock()  # one thought uses all processors already
@@ -265,14 +266,13 @@ class Room:
                     raise ValueError(f"{p.name} is already at the table. If that is you, close the other page and try again in {AWAY_AFTER} seconds")
                 p.phone = phone
                 p.key, p.seen = secrets.token_urlsafe(16), time.monotonic()  # the old phone is out
-                p.unlocked, p.dev = phone in self.shared.unlocked, False
+                p.unlocked, p.dev, p.visit = False, False, None
                 return i
         free = [i for i in ORDER if self.people[i] is None]
         if not free:
             raise ValueError("the table is full")
         seat = seat if seat in free else free[0]
         self.people[seat] = Person(name, phone)
-        self.people[seat].unlocked = phone in self.shared.unlocked
         return seat
 
     def set_name(self, seat, name):
@@ -301,14 +301,21 @@ class Room:
             raise ValueError(f"{self.people[seat].name} is here")
         self.people[seat] = None
 
+    def visited(self, seat, visit):
+        """Somebody who opened the game anew has to give the dev code again."""
+        p, visit = self.people[seat], str(visit or "")[:40]
+        if visit != p.visit:
+            p.visit, p.unlocked = visit, visit in self.shared.unlocked
+            p.dev = p.dev and p.unlocked
+
     def set_dev(self, seat, on, code=None):
-        """Dev mode for one person, who gives the code once."""
+        """Dev mode for one person, who gives the code once per visit."""
         p = self.people[seat]
         if on and not p.unlocked:
             self.shared.dev_lock.check(secrets.compare_digest(str(code or "").encode(), self.shared.code.encode()))
             p.unlocked = True
-            if len(p.phone) >= 16:  # asked once per phone, not at every new table
-                self.shared.unlocked.add(p.phone)
+            if len(p.visit or "") >= 16:  # not again at the next table of the same visit
+                self.shared.unlocked.add(p.visit)
         p.dev = on
 
     def set_up(self, seat, data):
@@ -512,6 +519,7 @@ def _handler(house):
     def at_table(room, path, data):
         seat = room.seat_of(data.get("key"))
         me = room.people[seat]
+        room.visited(seat, data.get("visit"))
         gap = time.monotonic() - me.seen
         if gap > 6:
             room.log(me.name, f"silent for {gap:.0f} s")

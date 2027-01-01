@@ -403,15 +403,22 @@ def test_forgotten_tables_are_cleared(house):
     assert first.code not in house.rooms and len(house.rooms) == MAX_TABLES
 
 
-def test_dev_code_is_asked_once_per_phone(house):
-    a, mark = Phone(house.server), "0123456789abcdef"
-    a.key = a("new", name="Anna", phone=mark)["key"]
-    a("dev", on=True, code="0042")
-    a.key = a("new", name="Anna", phone=mark)["key"]
-    state = a("state")
+def test_every_visit_needs_the_dev_code(house):
+    a, phone, monday, tuesday = Phone(house.server), "0123456789abcdef", "monday-visit-0000", "tuesday-visit-000"
+    a.key = a("new", name="Anna", phone=phone, visit=monday)["key"]
+    assert not a("state", visit=monday)["unlocked"]
+    assert a("dev", on=True, code="0042", visit=monday)["dev"]
+    assert a("state", visit=monday)["dev"]
+    # Not again at the next table.
+    a.key = a("new", name="Anna", phone=phone, visit=monday)["key"]
+    state = a("state", visit=monday)
     assert state["unlocked"] and not state["dev"]
-    b = Phone(house.server)
-    assert not b("new", name="Bruno", phone="another-phone-00")["unlocked"]
+    a("dev", on=True, visit=monday)
+    # The game opened anew, with the same seat: dev mode is off and locked.
+    state = a("state", visit=tuesday)
+    assert not state["unlocked"] and not state["dev"] and "players" not in state
+    assert a.refused("dev", on=True, visit=tuesday) == 400
+    assert a("dev", on=True, code="0042", visit=tuesday)["dev"]
 
 
 def test_a_match_without_cards_is_closed(house, tmp_path):
