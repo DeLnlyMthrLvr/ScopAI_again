@@ -512,28 +512,17 @@ def test_the_folder_decides_which_avatars_there_are(tmp_path, monkeypatch):
     assert list(server.avatars().items()) == [("box-box", "02-box-box.webp"), ("zebra", "10-zebra.png"), ("robot", "robot.webp")]
 
 
-def _until(room, phones, condition):
-    while not condition():
-        phone = phones[room.table.turn]
-        view = phone("state")["table"]
-        phone("play", action=view["options"][0]["action"], t=len(view["moves"]))
-
-
-def test_reactions_cannot_help_a_partner(room, monkeypatch):
+def test_reactions_at_any_time_of_a_match(room, monkeypatch):
     now = [time.monotonic()]
     monkeypatch.setattr(server.time, "monotonic", lambda: now[0])
     a, b = Phone(room.server, "Anna"), Phone(room.server, "Bruno")
-    assert a.refused("react", what=1) == 400  # no match
+    assert a.refused("react", what=1) == 400  # no match yet
     a("setup", target=None)
-    monkeypatch.setattr(server.secrets, "randbits", lambda n: 3)  # a deal with a scopa in the middle
     a("start")
-    assert a("state")["reactions"] == [None] * 4 and a.refused("react", what=1) == 400
-    phones = {0: a, 2: b}
-    _until(room, phones, lambda: any(m["scopa"] for m in room.table.moves) or room.table.deal_over)
-    assert not room.table.deal_over
+    assert a("state")["reactions"] == [None] * 4
     for wrong in (-1, server.REACTIONS, "1", True, None):
         assert a.refused("react", what=wrong) == 400
-    a("react", what=2)
+    a("react", what=2)  # before the first card already
     assert b("state")["reactions"] == [[1, 2], None, None, None]
     assert a.refused("react", what=3) == 400  # one at a time
     now[0] += server.REACT_EVERY
@@ -542,11 +531,13 @@ def test_reactions_cannot_help_a_partner(room, monkeypatch):
     assert a("state")["reactions"] == [[2, 3], None, [3, 0], None]
     now[0] += server.REACTION_LASTS
     assert a("state")["reactions"] == [None] * 4
-    now[0] += server.REACT_FOR
-    assert a.refused("react", what=1) == 400  # the scopa was too long ago
-    _until(room, phones, lambda: room.table.deal_over)
-    now[0] += 10 * server.REACT_FOR
-    a("react", what=11)  # on the page with the count at any time
+    phones = {0: a, 2: b}
+    while not room.table.deal_over:
+        phone = phones[room.table.turn]
+        view = phone("state")["table"]
+        phone("play", action=view["options"][0]["action"], t=len(view["moves"]))
+        now[0] += server.REACT_EVERY
+        phone("react", what=11)
     late = Phone(room.server, "Carla")
     assert late.refused("react", what=1) == 400 and "reactions" not in late("state")
 
@@ -555,7 +546,6 @@ def test_one_reaction_needs_dev_mode(room):
     a, b = Phone(room.server, "Anna"), Phone(room.server, "Bruno")
     a("setup", target=None)
     a("start")
-    _until(room, {0: a, 2: b}, lambda: room.table.deal_over)
     assert a.refused("react", what="diocane") == 403
     a("dev", on=True, code="0042")
     a("react", what="diocane")

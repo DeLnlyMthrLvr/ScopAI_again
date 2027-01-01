@@ -42,8 +42,7 @@ ART = Path(__file__).with_name("art")  # card decks, avatars and reactions
 ROBOT = "robot"  # the avatar that only the AI has
 REACTIONS = 12  # in reactions.webp
 DIOCANE = "diocane"  # one more reaction, which needs dev mode
-REACT_FOR = 15  # seconds after a scopa in which people can react
-REACT_EVERY = 1.5  # seconds between two reactions of one person
+REACT_EVERY = 1.0  # seconds between two reactions of one person
 REACTION_LASTS = 6  # seconds in which phones can still fetch a reaction
 
 
@@ -187,7 +186,6 @@ class Room:
         self.target, self.best_move = 21, False
         self.think = True  # computers think before they play; dev mode can turn it off
         self.played, self.played_at = None, 0.0  # the last card, and when it came
-        self.scope, self.scopa_at = None, float("-inf")  # scopas so far, and when the last one came
         self.reacted = 0  # how many reactions there were
         self.lock = threading.RLock()
 
@@ -226,22 +224,13 @@ class Room:
             with self.lock:
                 if self.table is table:
                     table.answer(mark, thought)
-                    self._watch_scopas()
 
     def wake(self):
         """Call after every change of the table."""
         table = self.table
-        self._watch_scopas()
         if table and table.thinking is not None and not getattr(table, "busy", False):
             table.busy = True
             threading.Thread(target=self._let_think, args=(table,), daemon=True).start()
-
-    def _watch_scopas(self):
-        if self.table:
-            scope = (self.match, len(self.table.finished), sum(m["scopa"] for m in self.table.moves))
-            if scope != self.scope and scope[2]:
-                self.scopa_at = time.monotonic()
-            self.scope = scope
 
     def log(self, *words):
         self.shared.log(f"table {self.number}:", *words)
@@ -320,16 +309,14 @@ class Room:
         self.people[seat].avatar = _avatar(name)
 
     def react(self, seat, what):
-        """Show the others a face. Only when it cannot help a partner: for a moment
-        after a scopa, and once the deal is over."""
-        table, me, now = self.at_table(seat), self.people[seat], time.monotonic()
+        """Show the others a face, at any time of a match."""
+        self.at_table(seat)
+        me, now = self.people[seat], time.monotonic()
         if what == DIOCANE:
             if not me.dev:
                 raise PermissionError("turn on dev mode first")
         elif type(what) is not int or what not in range(REACTIONS):
             raise ValueError("unknown reaction")
-        if not table.deal_over and now - self.scopa_at > REACT_FOR:
-            raise ValueError("reactions are for after a scopa or a deal")
         if me.reaction and now - me.reaction[2] < REACT_EVERY:
             raise ValueError("one at a time")
         self.reacted += 1
