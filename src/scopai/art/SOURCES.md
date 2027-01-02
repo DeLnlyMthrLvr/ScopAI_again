@@ -3,6 +3,7 @@
 | File | Source |
 | --- | --- |
 | `avatars/` | Made for this game, one file each |
+| in it: miner, straw-hat, batman, chopper, fede, franky, gojo, goku, joker, luffy, luigi, max, sanji, silvio, stroll, trump, zoro | Put in by Alessandro. Most show known characters or real people, so check the rights before using them outside a circle of friends |
 | `reactions.webp` | [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT License, see below |
 | `napoletane.webp`, `signs.webp` | Cut from the scan [Carte napoletane al completo](https://commons.wikimedia.org/wiki/File:Carte_napoletane_al_completo.jpg) on Wikimedia Commons, marked there as public domain. It shows a printed deck of today, so check the rights again before using it outside a circle of friends |
 | `milanesi.webp` | Drawn for this game |

@@ -135,7 +135,7 @@ svg.s{width:1em;height:1em;display:inline-block;vertical-align:-.12em}.s0,.s3{fi
 .flip{height:36px;position:relative;z-index:9;padding:0 14px;border-radius:18px;background:var(--raise);font-size:14px;font-weight:650;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flip.hot{background:var(--text);color:#10151f}
 .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#5f6b7e;margin-right:6px}.dot.on{background:var(--ok)}
 .small .tight .opt{min-height:42px}.small .tight .seg button{height:28px}.small #round{min-height:0}.small .felt{display:none}.small #invite{height:44px;margin-top:8px}.small #round .av{width:50px;height:50px;font-size:22px}.small #round .nm{margin-top:4px}.small .flip{height:32px;margin-top:5px}.small #lobby h1{font-size:34px}.small #sheet{padding-top:9px;padding-bottom:calc(var(--bot) + 12px)}.small #sheet:before{margin-bottom:8px}.small #sheet h2{font-size:24px}.small .sum{margin-top:2px}.small .sum td{padding:2px 0;font-size:16px}.small .final{font-size:40px;margin-top:6px}.small .stack{gap:8px;margin-top:10px}.small #sheet .btn{height:46px}.small .pad button{height:54px}.small .pad{margin-top:10px;gap:8px}.small .dots{margin-top:12px}
-.mid #round{margin-top:14px}.mid #round .av{width:54px;height:54px;font-size:24px}.mid #round .nm{margin-top:5px}.mid #round .flip{margin-top:4px}.mid #round .felt{scale:.74;margin-top:-18px}.small #round .av{width:46px;height:46px;font-size:21px}
+#invite{margin-bottom:22px}.small #invite{margin-bottom:12px}.mid #round .av{width:54px;height:54px;font-size:24px}.mid #round .nm{margin-top:5px}.mid #round .flip{margin-top:4px}.mid #round .felt{transform:translate(-50%,-50%) scale(.74)}.small #round .av{width:46px;height:46px;font-size:21px}
 .slim #round .r1,.slim #round .r3{width:31%;margin-left:-15.5%}.slim #invite span,.low #invite span,.slim #round .felt{display:none}.slim .keys .btn{padding:0 12px!important}.slim #bar .keys .btn.go{min-width:84px}.slim .flip{padding:0 8px;font-size:13px}
 /* wide: people sit around the table, the lobby has two columns */
 .wide #plates{justify-content:flex-start;gap:14px}.wide .plate.t{margin-left:auto}.wide #menu{order:1}
@@ -249,9 +249,12 @@ function take(data,text){if(text==raw){if(T?.result&&!opened&&!rev)run();return}
 // --- the stage -------------------------------------------------------------
 const el=[];let W=0,H=0,K=1,wide=false,low=false,G={};
 // Uses the whole screen. Large screens show the same page larger, wide ones have people sit around the table.
+let BOT=0;
 function fit(){const w=document.body.clientWidth,h=document.body.clientHeight,a=$('app');wide=w>h*1.1;K=Math.max(1,Math.min(2.4,wide?Math.min(w/900,h/640):Math.min(w/440,h/900)));
  W=w/K;H=h/K;low=wide&&H<480;a.style.width=W+'px';a.style.height=H+'px';a.style.transform=K>1?`scale(${K})`:'';document.documentElement.style.setProperty('--k',K);
- for(const[c,on]of[['wide',wide],['low',low],['small',H<620],['mid',H<780&&!wide],['slim',W<350]])a.classList.toggle(c,on)}
+ // As an app on the Home Screen an iPhone keeps a strip at the top and one at the bottom for itself.
+ const css=getComputedStyle($('lobby')),top=parseFloat(css.paddingTop)-14||0;BOT=parseFloat(css.paddingBottom)-18||0;
+ for(const[c,on]of[['wide',wide],['low',low],['small',H<620],['mid',H-top-BOT<800&&!wide],['slim',W<350]])a.classList.toggle(c,on)}
 function face(c){const drawn=deck=='modern'?'':`style="background-position:${(rk(c)-1)*100/9}% ${su(c)*100/3}%,0 0"`;return`<div class="in"><div class="f ${su(c)==0?'r':su(c)==3?'d':''} ${c==36?'sette':''} ${drawn&&'pic'}" ${drawn}><b>${R(c)}</b><span class="p">${suit(su(c))}</span><span class="q">${suit(su(c))}</span></div><div class="b"></div></div>`}
 for(let c=0;c<40;c++){const d=document.createElement('div');d.className='card';d.innerHTML=face(c);d.style.opacity=0;$('cards').append(d);el.push(d)}
 // Another deck. The cards change once its picture is here, so that none is ever blank.
@@ -479,7 +482,7 @@ function exercise(l){const done=solved.has(lesson),n=l.table.length+(done&&!l.ta
  if(done&&!lay)return`<small style="left:0;right:0;top:120px">${l.scopa?'':'The table is now '+(l.take.length==l.table.length?'empty':'a little emptier')}</small>${l.table.filter(c=>!l.take.includes(c)).map(c=>card(c,x(l.table.indexOf(c)),66,'')).join('')}`.replace(/<small.*?<\/small>/,l.take.length==l.table.length?`<small class="big">${l.scopa?'Scopa!':''}</small>`:'')+pile(l);
  return l.table.map((c,i)=>card(c,x(i),66,got.includes(c)?'glow':'')).join('')+(done?card(l.hand,x(n-1),66,''):`<small style="right:${165+50}px;top:${186-8}px">Your card</small>`+card(l.hand,165,190,lay||l.ace?'hint':''))}
 const pile=l=>`<small style="left:0;right:0;top:232px">Your pile</small>`+[...l.take,l.hand].map((c,i,a)=>`<div class="card" style="left:${165+(i-(a.length-1)/2)*26}px;top:178px;transform:scale(.62) rotate(${(i-(a.length-1)/2)*5}deg);z-index:${i}">${face(c)}</div>`).join('');
-function learn(){const l=LESSONS[lesson],done=solved.has(lesson),last=lesson==LESSONS.length-1,ex=l.hand!=null,w=Math.min(W,520)-40,room_=H*(low?.98:.92)-(H<620?46:54);
+function learn(){const l=LESSONS[lesson],done=solved.has(lesson),last=lesson==LESSONS.length-1,ex=l.hand!=null,w=Math.min(W,520)-40,room_=H*(low?.98:.92)-BOT-(H<620?46:54);
  // The drawing gets what the text leaves over.
  const z=low?Math.min(1,(room_-118)/256):Math.min(1.25,w/330,(room_-(H<620?282:322))/256),text=ex?(done?`<span class="ok">Right!</span> ${l.ok}`:(said?`<span class="no">${said}</span></p><p>`:'')+l.ask):typeof l.p=='function'?l.p():l.p;
  return`<div class="learn" style="--z:${z.toFixed(3)};--lh:${Math.round(low?room_:Math.min(room_,118+256*z+(H<620?164:212)))}px"><div class="top"><div class="bars" role="img" aria-label="Page ${lesson+1} of ${LESSONS.length}">${LESSONS.map((_,i)=>`<i class="${i<=lesson?'on':''}"></i>`).join('')}</div><button class="round" data-a="learned" aria-label="Close"><svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
